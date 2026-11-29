@@ -18,6 +18,7 @@ The atelier (`/atelier.html`) runs as a local demo until `assets/config.js` hold
 - Owner adds team members (name, e-mail, department, temporary password) in Team & toegang; can deactivate accounts and reset PINs.
 - Shared atelier data (weddings, tasks, planning, catering, …) lives in one row `atelier_state`, readable and writable by every active team member, with a version check against overwrites.
 - Atelier (maquette-studio): table `maquettes` (pages as JSON) and private bucket `maquettes` (photos and painted layers), owner only (not admin). Run `migrations/20261127010000_maquettes_owner_only.sql` (it also covers the earlier maquettes file).
+- AI Studio (in the Atelier): edge function `ai-maquette` makes the images (OpenAI `gpt-image-1`), owner only via `is_real_owner()`. Setup: `supabase secrets set OPENAI_API_KEY=sk-...` (optional `AI_IMAGE_MODEL`), then `supabase functions deploy ai-maquette`. Without it the AI Studio shows simulated previews. Each image is billed by OpenAI.
 - Documents (contracts, NDA's, agreements, policies) are in the private storage bucket `documents`, readable only by the owner; files open through 60-second signed links.
 
 ## Known limits

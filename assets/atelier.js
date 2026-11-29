@@ -423,14 +423,15 @@ P.vendors=function(){return top('Leveranciers',`<button type="button" class="bc-
 
 /* ---------- main render ---------- */
 /* Atelier: maquette-studio (owner only, not admin). Loaded on demand from assets/maquette.js. */
-const MQ_VER='20261127c';
+const MQ_VER='20261129a';
 function loadMaquette(){
-  if(window.BCMaquette)return Promise.resolve();
+  if(window.BCMaquette&&window.BCAI)return Promise.resolve();
   if(loadMaquette.p)return loadMaquette.p;
-  loadMaquette.p=new Promise((res,rej)=>{
-    const l=document.createElement('link');l.rel='stylesheet';l.href='./assets/maquette.css?v='+MQ_VER;document.head.appendChild(l);
-    const s=document.createElement('script');s.src='./assets/maquette.js?v='+MQ_VER;s.onload=()=>res();s.onerror=()=>{loadMaquette.p=null;rej(new Error('load'));};document.head.appendChild(s);
-  });
+  const css=n=>{const l=document.createElement('link');l.rel='stylesheet';l.href='./assets/'+n+'.css?v='+MQ_VER;document.head.appendChild(l);};
+  const js=n=>new Promise((res,rej)=>{const s=document.createElement('script');s.src='./assets/'+n+'.js?v='+MQ_VER;s.onload=()=>res();s.onerror=()=>rej(new Error('load '+n));document.head.appendChild(s);});
+  css('maquette');css('aistudio');
+  // The AI Studio is optional: if it fails to load, the atelier itself still opens.
+  loadMaquette.p=Promise.all([js('maquette'),js('aistudio').catch(e=>console.warn(e))]).catch(e=>{loadMaquette.p=null;throw e;});
   return loadMaquette.p;
 }
 P.maquette=function(){
