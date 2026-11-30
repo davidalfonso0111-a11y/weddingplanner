@@ -31,14 +31,29 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Prepare public files only
+      # The site now lives on https://bellescreator.be (Vercel). GitHub Pages only forwards
+      # old links there, keeping the page (index/atelier) and any #anchor.
+      - name: Prepare forwarding pages to bellescreator.be
         run: |
-          mkdir -p _site/assets
-          cp index.html _site/index.html
-          cp atelier.html _site/atelier.html
-          cp assets/*.css assets/*.js _site/assets/
-          mkdir -p _site/assets/img
-          cp assets/img/* _site/assets/img/
+          mkdir -p _site
+          for page in index.html atelier.html; do
+            target="https://bellescreator.be/$page"
+            [ "$page" = index.html ] && target="https://bellescreator.be/"
+            cat > "_site/$page" <<HTML
+          <!doctype html>
+          <html lang="nl"><head><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <meta name="robots" content="noindex">
+          <link rel="canonical" href="$target">
+          <meta http-equiv="refresh" content="0; url=$target">
+          <title>Belles Creators</title>
+          <script>location.replace("$target" + location.search + location.hash);</script>
+          </head><body style="font-family:Georgia,serif;text-align:center;padding:48px 16px">
+          <p>Belles Creators is verhuisd naar <a href="$target">bellescreator.be</a>.</p>
+          </body></html>
+          HTML
+          done
+          cp _site/index.html _site/404.html
           touch _site/.nojekyll
       # One artifact name per build attempt, so a re-run never finds two artifacts with the same name.
       # "Re-run failed jobs" re-runs only deploy and reuses this build's name through the job output.

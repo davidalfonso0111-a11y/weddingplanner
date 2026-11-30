@@ -5,7 +5,7 @@ The atelier (`/atelier.html`) runs as a local demo until `assets/config.js` hold
 ## Setup
 
 1. Auth → Providers → Email: turn **off** "Allow new users to sign up". Accounts are created by the owner only.
-2. Auth → URL Configuration: add the atelier URLs (Vercel and GitHub Pages, path `/atelier.html`) as redirect URLs, for "Wachtwoord vergeten".
+2. Auth → URL Configuration: Site URL `https://bellescreator.be`; redirect URLs `https://bellescreator.be/atelier.html`, `https://www.bellescreator.be/atelier.html` and `https://*.vercel.app/atelier.html` (for "Wachtwoord vergeten"). GitHub Pages only forwards old links to bellescreator.be.
 3. Run `migrations/20261126000000_atelier.sql` (SQL editor or `supabase db push`).
 4. Deploy the edge function: `supabase functions deploy invite-staff`.
 5. Create the owner: Auth → Users → Add user (auto-confirm). The **first** user always becomes owner.
