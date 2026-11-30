@@ -131,6 +131,13 @@ const api={
       const x=new Error(msg);x.status=status||(/FunctionsFetchError|Failed to send/i.test(String(error.name||error.message))?404:0);x.code=code;throw x;}
     return data;
   },
+  /* Wedding coordinator: AI wedding schedule through the edge function `ai-schedule`. */
+  async aiSchedule(payload){
+    const {data,error}=await client().functions.invoke('ai-schedule',{body:payload});
+    if(error){let msg=errText(error),code='';const status=error.context&&error.context.status;try{const b=await error.context.json();if(b&&b.error)msg=b.error;if(b&&b.code)code=b.code;}catch(e){}
+      const x=new Error(msg);x.status=status||(/FunctionsFetchError|Failed to send/i.test(String(error.name||error.message))?404:0);x.code=code;throw x;}
+    return data;
+  },
   async downloadMaquetteImage(path){const {data,error}=await client().storage.from('maquettes').download(path);if(error)throw new Error(errText(error));return data;},
   async deleteDoc(doc){const r=await client().storage.from('documents').remove([doc.file_path]);if(r.error)throw new Error(errText(r.error));const {error}=await client().from('documents').delete().eq('id',doc.id);if(error)throw new Error(errText(error));}
 };

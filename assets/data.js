@@ -98,7 +98,10 @@ const DEFAULT = {
     {id:'ap1',wedding:'w2',date:'2026-11-27',time:'10:00',type:'Pasbeurt',title:'Laatste pasbeurt bruidsjurk',place:'Atelier Gent',done:false},
     {id:'ap2',wedding:'w1',date:'2026-11-27',time:'15:00',type:'Moodboard',title:'Moodboard-sessie Emma & Tom',place:'Online',done:false},
     {id:'ap3',wedding:'w3',date:'2026-11-30',time:'11:00',type:'Locatiebezoek',title:'Lichtcheck Loft Brussel',place:'Loft Brussel',done:false},
-    {id:'ap4',wedding:'w2',date:'2026-12-02',time:'14:00',type:'Haar & make-up',title:'Proefkapsel Lotte',place:'Atelier Gent',done:false}
+    {id:'ap4',wedding:'w2',date:'2026-12-02',time:'14:00',type:'Haar & make-up',title:'Proefkapsel Lotte',place:'Atelier Gent',done:false},
+    {id:'ap5',wedding:'w1',date:'2026-12-03',time:'10:30',type:'Planningsgesprek',title:'Tweede planningsgesprek Emma & Tom',place:'Atelier Gent',done:false,dept:'Planning'},
+    {id:'ap6',wedding:'w2',date:'2026-12-10',time:'16:00',type:'Locatiebezoek',title:'Laatste rondgang De Lindehof',place:'Hoeve De Lindehof',done:false,dept:'Planning'},
+    {id:'ap7',wedding:'w3',date:'2026-12-12',time:'11:00',type:'Kennismaking',title:'Kennismaking families Aisha & Karim',place:'Online',done:false,dept:'Planning'}
   ],
   styleBoards: [
     {wedding:'w1',theme:'Romantische tuin',colors:['#f3e6d6','#c9a57a','#7d8465','#3a1517']},
