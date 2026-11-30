@@ -44,6 +44,15 @@ const api={
     if(!p){await client().auth.signOut();throw new Error('Dit account is niet (meer) actief. Vraag het aan de owner.');}
     return p;
   },
+  /* invitation link from the e-mail: ?token_hash=…&type=invite (or the default #access_token link, handled by detectSessionInUrl) */
+  async acceptInvite(tokenHash,type){
+    const {error}=await client().auth.verifyOtp({token_hash:tokenHash,type:type==='magiclink'?'magiclink':'invite'});
+    if(error)throw new Error(/expired|invalid|not found/i.test(error.message||'')?'Deze uitnodiging is verlopen of al gebruikt.':errText(error));
+    return loadProfile();
+  },
+  async currentEmail(){const {data:{user}}=await client().auth.getUser();return user?user.email:'';},
+  introOnce(){try{sessionStorage.setItem('bc_intro_once','1');}catch(e){}},
+  takeIntroOnce(){try{const v=sessionStorage.getItem('bc_intro_once')==='1';sessionStorage.removeItem('bc_intro_once');return v;}catch(e){return false;}},
   async signOut(){api.lock();profile=null;await client().auth.signOut();},
   async sendReset(email){const {error}=await client().auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw new Error(errText(error));},
   async updatePassword(pw){const {error}=await client().auth.updateUser({password:pw});if(error)throw new Error(errText(error));await loadProfile();},
