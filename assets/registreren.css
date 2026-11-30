@@ -1,0 +1,24 @@
+/* Belles Creators · registratiepagina voor uitgenodigde teamleden (Velours Bordeaux) */
+.reg{display:flex;align-items:center;justify-content:center;padding:40px 16px;position:relative;overflow:hidden}
+.reg::before{content:"";position:absolute;inset:-20%;background:radial-gradient(500px 300px at 50% 18%,rgba(230,196,143,.10),rgba(230,196,143,0) 70%);pointer-events:none}
+.reg-box{position:relative;width:100%;max-width:520px;display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center}
+.reg-logo{width:260px;max-width:72vw;height:auto;filter:drop-shadow(0 6px 24px rgba(216,174,106,.18))}
+.reg-card{width:100%;padding:30px 28px;border-radius:32px;background:linear-gradient(160deg,var(--bc-rose) 0%,var(--bc-ink) 70%);border:1px solid var(--bc-line-strong);display:flex;flex-direction:column;gap:18px;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.reg-card h1{font-size:38px;line-height:1.1}
+.reg-card .script{font-size:36px;line-height:1}
+.reg-steps{display:flex;gap:8px;justify-content:center;align-items:center;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--bc-soft)}
+.reg-steps i{width:28px;height:2px;border-radius:2px;background:var(--bc-line-strong)}
+.reg-steps i.on{background:var(--bc-goldgrad)}
+.reg form{display:flex;flex-direction:column;gap:14px;text-align:left}
+.reg .bc-field{margin:0}
+.reg .bc-field input[readonly]{opacity:.75}
+.reg-pw{position:relative}
+.reg-pw input{width:100%;padding-right:76px!important}
+.reg-pw button{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--bc-gold);font-size:12px;letter-spacing:.06em;padding:8px}
+.reg-meter{height:4px;border-radius:4px;background:var(--bc-line);overflow:hidden}
+.reg-meter b{display:block;height:100%;width:0;background:var(--bc-goldgrad);transition:width .25s}
+.reg-hint{font-size:12px;color:var(--bc-soft);margin:0}
+.reg-err{font-size:13px;color:#f1d6a0;margin:0}
+.reg-foot{font-size:12px;color:var(--bc-soft);max-width:420px}
+.reg .bc-pill{display:inline-block}
+@media(max-width:480px){.reg-card{padding:24px 18px;border-radius:26px}.reg-card h1{font-size:31px}.bc-pad{grid-template-columns:repeat(3,68px)}.bc-pad button{width:68px;height:68px}}

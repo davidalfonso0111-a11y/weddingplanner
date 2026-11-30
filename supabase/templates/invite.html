@@ -1,0 +1,32 @@
+<!-- Belles Creators · Supabase "Invite user" e-mailtemplate
+     Plakken in: Supabase → Authentication → Emails → Templates → Invite user (tab "Source").
+     Onderwerp: Je uitnodiging voor het atelier van Belles Creators
+     Vereist: Authentication → URL Configuration → Site URL = https://bellescreator.be -->
+<!DOCTYPE html>
+<html lang="nl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark light"><title>Welkom bij Belles Creators</title></head>
+<body style="margin:0;padding:0;background:#1a0607;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#1a0607;">
+<tr><td align="center" style="padding:40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background:#25090b;border:1px solid #5a3a2a;border-radius:28px;">
+    <tr><td align="center" style="padding:40px 32px 8px;">
+      <img src="{{ .SiteURL }}/assets/img/monogram.png" width="240" alt="BC · Created once. Remembered forever." style="display:block;width:240px;max-width:80%;height:auto;border:0;">
+    </td></tr>
+    <tr><td align="center" style="padding:18px 32px 0;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:26px;color:#e6c48f;">Bienvenue{{ if .Data.name }}, {{ .Data.name }}{{ end }}</td></tr>
+    <tr><td align="center" style="padding:6px 32px 0;font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:1.2;color:#f6e8da;">Je bent uitgenodigd in het atelier</td></tr>
+    <tr><td align="center" style="padding:16px 36px 0;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#d9bfa8;">
+      Belle nodigt je uit in het team van Belles Creators. Klik op de knop, kies je eigen wachtwoord en een PIN van 4 cijfers, en je bent meteen binnen.
+    </td></tr>
+    <tr><td align="center" style="padding:28px 32px 8px;">
+      <a href="{{ .SiteURL }}/registreren.html?token_hash={{ .TokenHash }}&type=invite" style="display:inline-block;padding:15px 34px;border-radius:999px;background:#d8ae6a;background-image:linear-gradient(120deg,#fbe9c6 0%,#d8ae6a 45%,#b98a48 100%);color:#25090b;font-family:Helvetica,Arial,sans-serif;font-size:14px;font-weight:bold;letter-spacing:1px;text-decoration:none;">ACCOUNT AANMAKEN</a>
+    </td></tr>
+    <tr><td align="center" style="padding:14px 36px 0;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#b99c88;">
+      Deze link werkt één keer en is maar een beperkte tijd geldig. Werkt hij niet meer? Vraag Belle om je opnieuw uit te nodigen.
+    </td></tr>
+    <tr><td align="center" style="padding:30px 32px 36px;font-family:Helvetica,Arial,sans-serif;font-size:11px;letter-spacing:3px;color:#b98a48;">CREATED ONCE. REMEMBERED FOREVER.</td></tr>
+  </table>
+  <p style="margin:18px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:11px;color:#7d6152;">Je krijgt deze mail omdat Belles Creators je toevoegde aan het team. Verwachtte je dit niet? Dan mag je deze mail negeren.</p>
+</td></tr>
+</table>
+</body>
+</html>

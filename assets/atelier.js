@@ -452,7 +452,7 @@ function renderAtelier(){
 /* ---------- modals ---------- */
 function weddingOptions(sel){return upcoming().map(w=>`<option value="${safeId(w.id)}" ${w.id===sel?'selected':''} data-no-translate>${esc(w.couple)}</option>`).join('');}
 function field(label,input){return `<label class="bc-field"><span>${esc(label)}</span>${input}</label>`;}
-function modal(title,form,submit){openModal(`<div class="bc" style="min-height:0;background:none"><h2>${esc(title)}</h2><form onsubmit="${submit}">${form}<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><button class="bc-btn" type="submit">Opslaan</button><button type="button" class="bc-btn ghost" onclick="closeModal()">Annuleer</button></div></form></div>`);}
+function modal(title,form,submit,okLabel){openModal(`<div class="bc" style="min-height:0;background:none"><h2>${esc(title)}</h2><form onsubmit="${submit}">${form}<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><button class="bc-btn" type="submit">${esc(okLabel||'Opslaan')}</button><button type="button" class="bc-btn ghost" onclick="closeModal()">Annuleer</button></div></form></div>`);}
 function formData(e){e.preventDefault();return new FormData(e.target);}
 const val=(f,k)=>String(f.get(k)||'').trim();
 const isDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v),isTime=v=>/^\d{2}:\d{2}$/.test(v);
@@ -527,7 +527,7 @@ async function cloudBoot(){
     const p=await CLOUD.init();
     if(cs.phase==='newpw'){render();return;}
     if(!p)cs.phase='email';
-    else if(CLOUD.isUnlocked()){await cloudEnter(false);cloudPoll();return;}
+    else if(CLOUD.isUnlocked()){await cloudEnter(CLOUD.takeIntroOnce());cloudPoll();return;}
     else cs.phase=(await CLOUD.hasPin())?'pin':'setpin';
   }catch(e){cs.phase='email';cs.err='Kan de server niet bereiken. Probeer later opnieuw.';}
   render();cloudPoll();
@@ -574,7 +574,7 @@ function cloudTeamRows(){
 async function cloudRefreshTeam(){const list=await CLOUD.listProfiles();DB.accounts=list.map(p=>({id:p.id,name:p.name||p.email,email:p.email,role:p.role,active:p.active}));render();}
 async function cloudToggle(id){const a=DB.accounts.find(x=>x.id===id);if(!a)return;try{await CLOUD.setActive(id,!a.active);log('Account '+(!a.active?'geactiveerd':'gedeactiveerd')+': '+a.name);save();await cloudRefreshTeam();}catch(e){toast(e.message);render();}}
 function cloudInviteModal(){
-  modal('Nieuw teamlid',field('Naam','<input name="name" required maxlength="80">')+field('E-mail','<input type="email" name="email" required maxlength="120">')+field('Afdeling',`<select name="role">${Object.keys(ROLE_INFO).filter(r=>!isFull(r)).map(r=>`<option value="${r}">${ROLE_INFO[r].label}</option>`).join('')}</select>`)+field('Tijdelijk wachtwoord (min. 10 tekens)','<input name="password" required minlength="10" maxlength="128" autocomplete="off">')+'<p class="small muted">Geef dit wachtwoord persoonlijk door. Na de eerste login kiest het teamlid een eigen PIN, en via "Wachtwoord vergeten?" een eigen wachtwoord.</p>','BC.cInvite(event)');
+  modal('Nieuw teamlid',field('Naam','<input name="name" required maxlength="80">')+field('E-mail','<input type="email" name="email" required maxlength="120">')+field('Afdeling',`<select name="role">${Object.keys(ROLE_INFO).filter(r=>!isFull(r)).map(r=>`<option value="${r}">${ROLE_INFO[r].label}</option>`).join('')}</select>`)+'<p class="small muted">Het teamlid krijgt een uitnodigingsmail van Belles Creators. Via de link kiest die persoon een eigen wachtwoord en PIN en komt meteen in het atelier. Geen mail ontvangen? Nodig hetzelfde e-mailadres gewoon opnieuw uit.</p>','BC.cInvite(event)','Uitnodiging sturen');
 }
 function docFromRow(r){return {id:r.id,section:r.section,title:r.title,person:r.person||'',wedding:r.wedding||'',date:r.signed_on||'',signed:!!r.signed,fileName:r.file_name,type:r.mime,size:Number(r.size)||0,added:r.created_at,path:r.file_path};}
 async function cloudLoadDocs(){if(cs.docsLoading)return;cs.docsLoading=true;try{cs.docs=(await CLOUD.listDocs()).map(docFromRow);}catch(e){cs.docs=[];toast('Documenten laden lukt niet');}cs.docsLoading=false;render();}
@@ -606,9 +606,10 @@ const cloudActions={
     cloudBusy(true);try{await CLOUD.setPin(cs.pin);await cloudEnter(true);}catch(x){cs.pin1='';cloudFail(x);}},
   async cSwitch(){cs.busy=false;await CLOUD.signOut().catch(()=>{});cs.phase='email';cs.pin='';cs.pin1='';cs.err='';render();},
   async cResetPin(id){if(!isOwner())return;const a=DB.accounts.find(x=>x.id===id);try{await CLOUD.resetPin(id);log('PIN gereset: '+(a?a.name:''));save();toast('PIN gereset');}catch(e){toast(e.message);}},
-  async cInvite(e){if(!isOwner())return;const f=formData(e),payload={name:val(f,'name'),email:val(f,'email'),role:val(f,'role'),password:String(f.get('password')||'')};
-    if(!payload.name||!payload.email||!ROLE_INFO[payload.role]||isFull(payload.role)||payload.password.length<10){toast('Controleer de invoer');return;}
-    try{await CLOUD.invite(payload);closeModal();log('Teamlid toegevoegd: '+payload.name);save();await cloudRefreshTeam();toast('Account aangemaakt voor '+payload.name);}catch(x){toast(x.message);}}
+  async cInvite(e){if(!isOwner())return;const f=formData(e),payload={name:val(f,'name'),email:val(f,'email'),role:val(f,'role'),redirectTo:new URL('registreren.html',location.href).href};
+    if(!payload.name||!payload.email||!ROLE_INFO[payload.role]||isFull(payload.role)){toast('Controleer de invoer');return;}
+    const btn=e.target.querySelector('button[type=submit]');if(btn){btn.disabled=true;btn.textContent='Versturen…';}
+    try{await CLOUD.invite(payload);closeModal();log('Uitnodiging verstuurd: '+payload.name);save();await cloudRefreshTeam();toast('Uitnodiging verstuurd naar '+payload.email);}catch(x){if(btn){btn.disabled=false;btn.textContent='Uitnodiging sturen';}toast(x.message);}}
 };
 
 /* ---------- actions (global, used by inline handlers) ---------- */
