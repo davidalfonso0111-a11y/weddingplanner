@@ -5,7 +5,7 @@
 // Inviting an e-mail address that was invited before but never registered sends the mail again.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
-const ROLES = ["planner", "stylist", "decoration", "catering"];
+const ROLES = ["planner", "stylist", "decoration", "service", "partners"];
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
