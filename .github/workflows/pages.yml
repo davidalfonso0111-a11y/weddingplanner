@@ -36,7 +36,6 @@ jobs:
           mkdir -p _site/assets
           cp index.html _site/index.html
           cp atelier.html _site/atelier.html
-          cp registreren.html _site/registreren.html
           cp assets/*.css assets/*.js _site/assets/
           mkdir -p _site/assets/img
           cp assets/img/* _site/assets/img/
