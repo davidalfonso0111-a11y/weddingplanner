@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
   // Who is calling? Use their own JWT so RLS / is_owner() apply.
   const asCaller = createClient(url, anon, { global: { headers: { Authorization: auth } } });
   const { data: isOwner, error: ownerErr } = await asCaller.rpc("is_owner");
-  if (ownerErr || isOwner !== true) return json({ error: "Alleen de owner kan teamleden uitnodigen" }, 403);
+  if (ownerErr || isOwner !== true) return json({ error: "Alleen de Architect of een admin kan teamleden uitnodigen" }, 403);
 
   let body: { email?: string; name?: string; role?: string; redirectTo?: string };
   try { body = await req.json(); } catch { return json({ error: "Ongeldige aanvraag" }, 400); }

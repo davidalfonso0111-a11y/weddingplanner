@@ -41,7 +41,7 @@ const api={
     const {error}=await client().auth.signInWithPassword({email,password});
     if(error)throw new Error(error.message==='Invalid login credentials'?'E-mail of wachtwoord klopt niet':errText(error));
     const p=await loadProfile();
-    if(!p){await client().auth.signOut();throw new Error('Dit account is niet (meer) actief. Vraag het aan de owner.');}
+    if(!p){await client().auth.signOut();throw new Error('Dit account is niet (meer) actief. Vraag het aan de Architect.');}
     return p;
   },
   /* invitation link from the e-mail: ?token_hash=…&type=invite (or the default #access_token link, handled by detectSessionInUrl) */

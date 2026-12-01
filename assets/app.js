@@ -1,6 +1,6 @@
 /* Belles Creator sales prototype. Local demo only; no authentication or server authorization. */
 let screen='public',pubRoute='home',route='dashboard',ROLE='owner',selectedWedding=null,weddingTab='overzicht',portalTab='overzicht',portalWedding='w1';
-const ROLES={owner:'Owner',planner:'Wedding Planner',styling:'Styling & Decoratie',finance:'Finance'};
+const ROLES={owner:'Architect',planner:'Wedding Planner',styling:'Styling & Decoratie',finance:'Finance'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function locale(){return {nl:'nl-BE',en:'en-GB',fr:'fr-BE',de:'de-DE'}[typeof LANG==='undefined'?'nl':LANG]||'nl-BE';}

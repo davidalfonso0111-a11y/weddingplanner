@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
   const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
   const asCaller = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
   const { data: isOwner, error: ownerErr } = await asCaller.rpc("is_real_owner");
-  if (ownerErr || isOwner !== true) return json({ error: "Alleen de owner kan de AI Studio gebruiken" }, 403);
+  if (ownerErr || isOwner !== true) return json({ error: "Alleen de Architect kan de AI Studio gebruiken" }, 403);
 
   const key = Deno.env.get("OPENAI_API_KEY");
   if (!key) return json({ error: "OPENAI_API_KEY ontbreekt op de server", code: "no_key" }, 503);

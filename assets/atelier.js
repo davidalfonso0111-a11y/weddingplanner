@@ -10,7 +10,7 @@ const CLOUD=window.BCCloud&&window.BCCloud.enabled?window.BCCloud:null;
 /* One-word name of the Vendor Manager (administration & suppliers) department: change it here only. */
 const OFFICE_NAME='Vendor Manager';
 const ROLE_INFO={
-  owner:{label:'Owner',dept:null,home:'o_home',blurb:'Alles in één oogopslag'},
+  owner:{label:'Architect',dept:null,home:'o_home',blurb:'Alles in één oogopslag'},
   admin:{label:'Admin',dept:null,home:'o_home',blurb:'Alles in één oogopslag'},
   planner:{label:'Wedding coordinator',dept:'Planning',home:'p_home',blurb:'Koppels, draaiboek & planning'},
   stylist:{label:'Styliste',dept:'Styling',home:'s_home',blurb:'Afspraken & moodboards'},
@@ -555,7 +555,7 @@ ${card('Voorstel',a.result?`${a.demo?'<p class="small muted">Voorbeeld zonder AI
 
 /* ---------- main render ---------- */
 /* Atelier: maquette-studio (owner only, not admin). Loaded on demand from assets/maquette.js. */
-const MQ_VER='20261129a';
+const MQ_VER='20261201c';
 function loadMaquette(){
   if(window.BCMaquette&&window.BCAI)return Promise.resolve();
   if(loadMaquette.p)return loadMaquette.p;
@@ -682,7 +682,7 @@ ${field('Wachtwoord','<input type="password" name="password" autocomplete="curre
 ${errHtml()}${cs.msg?`<p class="small muted" role="status">${esc(cs.msg)}</p>`:''}
 <button class="bc-btn" type="submit" ${cs.busy?'disabled':''}>${cs.busy?'Bezig…':'Inloggen'}</button>
 <button type="button" class="bc-btn ghost sm" onclick="BC.cPhase('forgot')">Wachtwoord vergeten?</button></form>
-<p class="small muted" style="max-width:420px">Alleen voor het Belles Creators-team. Een account krijg je van de owner.</p>`);
+<p class="small muted" style="max-width:420px">Alleen voor het Belles Creators-team. Een account krijg je van de Architect.</p>`);
   if(cs.phase==='forgot')return wrap(`<img src="./assets/img/monogram-mark.png" alt="Belles Creators" style="width:150px;height:auto">
 <div><h1 style="font-size:34px">Wachtwoord vergeten</h1><p class="muted">Je krijgt een link om een nieuw wachtwoord te kiezen.</p></div>
 <form onsubmit="BC.cForgot(event)" style="display:flex;flex-direction:column;gap:12px;width:100%;max-width:360px;text-align:left">
