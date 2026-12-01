@@ -41,7 +41,7 @@ const api={
     const {error}=await client().auth.signInWithPassword({email,password});
     if(error)throw new Error(error.message==='Invalid login credentials'?'E-mail of wachtwoord klopt niet':errText(error));
     const p=await loadProfile();
-    if(!p){await client().auth.signOut();throw new Error('Dit account is niet (meer) actief. Vraag het aan de owner.');}
+    if(!p){await client().auth.signOut();throw new Error('Dit account is niet (meer) actief. Vraag het aan de Architect.');}
     return p;
   },
   /* invitation link from the e-mail: ?token_hash=…&type=invite (or the default #access_token link, handled by detectSessionInUrl) */
@@ -127,6 +127,13 @@ const api={
   /* AI Studio: image generation through the edge function `ai-maquette` (owner only). */
   async aiImage(payload){
     const {data,error}=await client().functions.invoke('ai-maquette',{body:payload});
+    if(error){let msg=errText(error),code='';const status=error.context&&error.context.status;try{const b=await error.context.json();if(b&&b.error)msg=b.error;if(b&&b.code)code=b.code;}catch(e){}
+      const x=new Error(msg);x.status=status||(/FunctionsFetchError|Failed to send/i.test(String(error.name||error.message))?404:0);x.code=code;throw x;}
+    return data;
+  },
+  /* Wedding coordinator: AI wedding schedule through the edge function `ai-schedule`. */
+  async aiSchedule(payload){
+    const {data,error}=await client().functions.invoke('ai-schedule',{body:payload});
     if(error){let msg=errText(error),code='';const status=error.context&&error.context.status;try{const b=await error.context.json();if(b&&b.error)msg=b.error;if(b&&b.code)code=b.code;}catch(e){}
       const x=new Error(msg);x.status=status||(/FunctionsFetchError|Failed to send/i.test(String(error.name||error.message))?404:0);x.code=code;throw x;}
     return data;

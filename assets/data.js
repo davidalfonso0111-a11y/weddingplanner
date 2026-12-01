@@ -62,19 +62,21 @@ const DEFAULT = {
     {id:'u2',name:'Anja Claes',role:'planner',pin:'2222',active:true},
     {id:'u3',name:'Lena Peeters',role:'stylist',pin:'3333',active:true},
     {id:'u4',name:'Fatou Diallo',role:'decoration',pin:'4444',active:true},
-    {id:'u5',name:'Yasmina Benali',role:'catering',pin:'5555',active:true}
+    {id:'u5',name:'Yasmina Benali',role:'service',pin:'5555',active:true},
+    {id:'u6',name:'Joris Wouters',role:'partners',pin:'6666',active:true}
   ],
   access: {
     planner:{weddings:1,leads:1,calendar:1,vendors:1},
     stylist:{weddings:1,leads:0,calendar:1,vendors:0},
     decoration:{weddings:1,leads:0,calendar:1,vendors:1},
-    catering:{weddings:1,leads:0,calendar:1,vendors:1}
+    service:{weddings:1,leads:0,calendar:1,vendors:1},
+    partners:{weddings:1,leads:0,calendar:1,vendors:1}
   },
   deptTasks: [
     {id:'d1',wedding:'w2',dept:'Decoratie',title:'Tafellopers en kandelaars klaarzetten',priority:'high',status:'todo',deadline:'2026-12-17'},
     {id:'d2',wedding:'w1',dept:'Decoratie',title:'Proefopstelling bloemenboog',priority:'medium',status:'todo',deadline:'2027-04-30'},
-    {id:'d3',wedding:'w2',dept:'Catering',title:'Definitief menu doorsturen naar keuken',priority:'urgent',status:'todo',deadline:'2026-11-30'},
-    {id:'d4',wedding:'w3',dept:'Catering',title:'Halal-leverancier bevestigen',priority:'high',status:'in_progress',deadline:'2027-02-01'}
+    {id:'d3',wedding:'w2',dept:'Service',title:'Definitief menu doorsturen naar keuken',priority:'urgent',status:'todo',deadline:'2026-11-30'},
+    {id:'d4',wedding:'w3',dept:'Service',title:'Halal-leverancier bevestigen',priority:'high',status:'in_progress',deadline:'2027-02-01'}
   ],
   milestones: [
     {id:'ms1',wedding:'w1',label:'Kennismaking',done:true},{id:'ms2',wedding:'w1',label:'Locatie vastgelegd',done:true},{id:'ms3',wedding:'w1',label:'Moodboard goedgekeurd',done:false},{id:'ms4',wedding:'w1',label:'Gastenlijst compleet',done:false},{id:'ms5',wedding:'w1',label:'Draaiboek klaar',done:false},
@@ -96,7 +98,10 @@ const DEFAULT = {
     {id:'ap1',wedding:'w2',date:'2026-11-27',time:'10:00',type:'Pasbeurt',title:'Laatste pasbeurt bruidsjurk',place:'Atelier Gent',done:false},
     {id:'ap2',wedding:'w1',date:'2026-11-27',time:'15:00',type:'Moodboard',title:'Moodboard-sessie Emma & Tom',place:'Online',done:false},
     {id:'ap3',wedding:'w3',date:'2026-11-30',time:'11:00',type:'Locatiebezoek',title:'Lichtcheck Loft Brussel',place:'Loft Brussel',done:false},
-    {id:'ap4',wedding:'w2',date:'2026-12-02',time:'14:00',type:'Haar & make-up',title:'Proefkapsel Lotte',place:'Atelier Gent',done:false}
+    {id:'ap4',wedding:'w2',date:'2026-12-02',time:'14:00',type:'Haar & make-up',title:'Proefkapsel Lotte',place:'Atelier Gent',done:false},
+    {id:'ap5',wedding:'w1',date:'2026-12-03',time:'10:30',type:'Planningsgesprek',title:'Tweede planningsgesprek Emma & Tom',place:'Atelier Gent',done:false,dept:'Planning'},
+    {id:'ap6',wedding:'w2',date:'2026-12-10',time:'16:00',type:'Locatiebezoek',title:'Laatste rondgang De Lindehof',place:'Hoeve De Lindehof',done:false,dept:'Planning'},
+    {id:'ap7',wedding:'w3',date:'2026-12-12',time:'11:00',type:'Kennismaking',title:'Kennismaking families Aisha & Karim',place:'Online',done:false,dept:'Planning'}
   ],
   styleBoards: [
     {wedding:'w1',theme:'Romantische tuin',colors:['#f3e6d6','#c9a57a','#7d8465','#3a1517']},

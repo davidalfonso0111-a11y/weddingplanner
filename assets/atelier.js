@@ -7,19 +7,25 @@
 const SESSION_KEY='bc_atelier_session';
 /* Cloud mode (Supabase) when assets/config.js is filled in; otherwise the local demo. */
 const CLOUD=window.BCCloud&&window.BCCloud.enabled?window.BCCloud:null;
+/* One-word name of the Vendor Manager (administration & suppliers) department: change it here only. */
+const OFFICE_NAME='Vendor Manager';
 const ROLE_INFO={
-  owner:{label:'Owner',dept:null,home:'o_home',blurb:'Alles in één oogopslag'},
+  owner:{label:'Architect',dept:null,home:'o_home',blurb:'Alles in één oogopslag'},
   admin:{label:'Admin',dept:null,home:'o_home',blurb:'Alles in één oogopslag'},
-  planner:{label:'Wedding planner',dept:'Planning',home:'p_home',blurb:'Draaiboek, taken & leveranciers'},
+  planner:{label:'Wedding coordinator',dept:'Planning',home:'p_home',blurb:'Koppels, draaiboek & planning'},
   stylist:{label:'Styliste',dept:'Styling',home:'s_home',blurb:'Afspraken & moodboards'},
-  decoration:{label:'Decoratie',dept:'Decoratie',home:'d_home',blurb:'Opbouw & inventaris'},
-  catering:{label:'Catering',dept:'Catering',home:'c_home',blurb:"Menu's, dieetwensen & proeverijen"}
+  decoration:{label:'Decoratie-meesteres',dept:'Decoratie',home:'d_home',blurb:'Opbouw & inventaris'},
+  service:{label:'Service manager',dept:'Service',home:'c_home',blurb:"Bediening, menu's & proeverijen"},
+  partners:{label:OFFICE_NAME,dept:'Office',home:'r_home',blurb:'Leveranciers, contracten & administratie'}
 };
-/* Owner and admin both have full access; only the owner is greeted as Belle. */
+/* Owner and admin both have full access; only the owner is greeted as Tyna. */
 const isFull=r=>r==='owner'||r==='admin';
-const DEPTS=['Planning','Styling','Decoratie','Catering'];
-const DEPT_ROLE={Planning:'planner',Styling:'stylist',Decoratie:'decoration',Catering:'catering'};
-const DEPT_HOME={Planning:'p_home',Styling:'s_home',Decoratie:'d_home',Catering:'c_home'};
+/* The former Catering department is now the Service manager (accounts that still carry 'catering' are treated as 'service'). */
+const normRole=r=>r==='catering'?'service':r;
+const DEPTS=['Planning','Styling','Decoratie','Service','Office'];
+const dl=d=>d==='Office'?OFFICE_NAME:d;
+const DEPT_ROLE={Planning:'planner',Styling:'stylist',Decoratie:'decoration',Service:'service',Office:'partners'};
+const DEPT_HOME={Planning:'p_home',Styling:'s_home',Decoratie:'d_home',Service:'c_home',Office:'r_home'};
 const ACCESS_AREAS=[['weddings','Weddings'],['leads','Leads & klanten'],['calendar','Kalender'],['vendors','Leveranciers']];
 const APPT_TYPES=['Pasbeurt','Moodboard','Locatiebezoek','Haar & make-up','Bloemen'];
 const SERVICE={seated:'Diner aan tafel',walking:'Walking dinner',buffet:'Buffet'};
@@ -58,7 +64,7 @@ const I={
 const ic=(n,s=18)=>`<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${I[n]||''}</svg>`;
 
 const cs={phase:'boot',err:'',busy:false,pin:'',pin1:'',msg:''};
-const st={page:null,detail:null,tab:'overzicht',wid:null,day:null,weekOffset:0,filter:'open',dept:'Alle',apptType:'Alle',sheet:false,login:null,pin:'',pinErr:false};
+const st={viewAs:null,page:null,detail:null,tab:'overzicht',wid:null,day:null,weekOffset:0,filter:'open',dept:'Alle',apptType:'Alle',sheet:false,login:null,pin:'',pinErr:false};
 
 /* ---------- helpers ---------- */
 const pad=n=>String(n).padStart(2,'0');
@@ -66,7 +72,13 @@ const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const todayIso=()=>iso(new Date());
 const safeId=v=>String(v??'').replace(/[^A-Za-z0-9_-]/g,'');
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-function me(){if(CLOUD){const p=CLOUD.profile;if(!p||cs.phase!=='ready'||!CLOUD.isUnlocked()||!ROLE_INFO[p.role])return null;return DB.accounts.find(a=>a.id===p.id)||{id:p.id,name:p.name,role:p.role,active:true,email:p.email};}let id=null;try{id=localStorage.getItem(SESSION_KEY);}catch(e){}return DB.accounts.find(a=>a.id===id&&a.active)||null;}
+function realMe(){if(CLOUD){const p=CLOUD.profile;if(!p||cs.phase!=='ready'||!CLOUD.isUnlocked()||!ROLE_INFO[normRole(p.role)])return null;return DB.accounts.find(a=>a.id===p.id)||{id:p.id,name:p.name,role:normRole(p.role),active:true,email:p.email};}let id=null;try{id=localStorage.getItem(SESSION_KEY);}catch(e){}const a=DB.accounts.find(a=>a.id===id&&a.active);return a?{...a,role:normRole(a.role)}:null;}
+/* "Bekijk als": owner/admin can see the atelier exactly as a staff role sees it (?als=coordinator|styliste|decoratie|service|vendor). */
+const VIEW_ALIAS={coordinator:'planner',planner:'planner',styliste:'stylist',stylist:'stylist',decoratie:'decoration',decoration:'decoration',service:'service',vendor:'partners',partners:'partners'};
+const VIEW_SLUG={planner:'coordinator',stylist:'styliste',decoration:'decoratie',service:'service',partners:'vendor'};
+try{st.viewAs=VIEW_ALIAS[new URLSearchParams(location.search).get('als')||'']||null;}catch(e){}
+function me(){const r=realMe();if(!r||!st.viewAs||!isFull(r.role)||!ROLE_INFO[st.viewAs]||isFull(st.viewAs))return r;
+  const staff=DB.accounts.find(a=>normRole(a.role)===st.viewAs&&a.active);return {...r,role:st.viewAs,name:staff?staff.name:r.name,realName:r.name,viewing:true};}
 function isOwner(){const m=me();return !!m&&isFull(m.role);}
 function has(area){const m=me();if(!m)return false;if(isFull(m.role))return true;return !!(DB.access[m.role]||{})[area];}
 function wed(id){return DB.weddings.find(w=>w.id===id);}
@@ -76,9 +88,9 @@ function nextWedding(){const t=todayIso();return upcoming().find(w=>w.date>=t)||
 function short(d){if(!d)return {d:'—',m:''};const x=new Date(d+'T12:00:00');return {d:pad(x.getDate()),m:x.toLocaleDateString('nl-BE',{month:'short'}).replace('.','')};}
 function longDate(d){const x=new Date(d+'T12:00:00');return x.toLocaleDateString('nl-BE',{weekday:'long',day:'numeric',month:'long',year:'numeric'});}
 function greet(){const h=new Date().getHours();return h<12?'Goedemorgen,':h<18?'Goedemiddag,':'Goedenavond,';}
-function firstName(){const m=me();return m?(m.role==='owner'?'Belle':m.name.split(' ')[0]):'';}
+function firstName(){const m=me();return m?(m.role==='owner'?'Tyna':m.name.split(' ')[0]):'';}
 function initials(n){return String(n||'?').split(/\s+/).map(x=>x[0]||'').join('').slice(0,2).toUpperCase();}
-function log(what,w){const m=me();DB.log.unshift({t:new Date().toISOString(),who:m?m.name:'—',what,w:w?wName(w):'—'});if(DB.log.length>300)DB.log.length=300;}
+function log(what,w){const m=me();DB.log.unshift({t:new Date().toISOString(),who:m?(m.realName||m.name):'—',what,w:w?wName(w):'—'});if(DB.log.length>300)DB.log.length=300;}
 function commit(what,w){if(what)log(what,w);save();render();}
 function pct(a,b){return b?Math.round(a/b*100):0;}
 function tasks(dept){prepare();return DB.tasks.filter(t=>!dept||dept==='Alle'||t.dept===dept);}
@@ -93,9 +105,9 @@ function prepare(){
     for(const t of DB.deptTasks){if(!DB.tasks.some(x=>x.id===t.id))DB.tasks.push({assignee:assigneeFor(t.dept),client:false,...t});}
     DB.deptTasks=[];save();
   }
-  for(const t of DB.tasks){if(t.dept==='Finance')t.dept='Planning';}
+  for(const t of DB.tasks){if(t.dept==='Finance')t.dept='Planning';if(t.dept==='Catering')t.dept='Service';}
 }
-function assigneeFor(dept){const r=DEPT_ROLE[dept];const a=DB.accounts.find(x=>x.role===r&&x.active);return a?a.name.split(' ')[0]:'Team';}
+function assigneeFor(dept,wid){const w=wid&&wed(wid);if(w){const a=teamMember(w,dept);if(a)return a.name.split(' ')[0];}const r=DEPT_ROLE[dept];const a=DB.accounts.find(x=>normRole(x.role)===r&&x.active);return a?a.name.split(' ')[0]:'Team';}
 
 /* Department progress for the owner overview. */
 function deptProgress(dept){
@@ -103,7 +115,8 @@ function deptProgress(dept){
   if(dept==='Planning'){done+=DB.milestones.filter(m=>m.done).length;total+=DB.milestones.length;}
   if(dept==='Styling'){done+=DB.appointments.filter(a=>a.done).length+DB.approvals.filter(a=>a.status==='approved').length;total+=DB.appointments.length+DB.approvals.length;}
   if(dept==='Decoratie'){for(const d of DB.decor){done+=d.items.filter(i=>i.done).length;total+=d.items.length;}}
-  if(dept==='Catering'){done+=DB.catering.filter(c=>c.tastingOk).length;total+=DB.catering.length;}
+  if(dept==='Office'){done+=DB.bookings.filter(b=>b.booked).length+DB.invoices.filter(i=>i.status==='paid').length;total+=DB.bookings.length+DB.invoices.length;}
+  if(dept==='Service'){done+=DB.catering.filter(c=>c.tastingOk).length;total+=DB.catering.length;}
   return pct(done,total);
 }
 
@@ -127,21 +140,23 @@ function taskRow(t,showWedding=true){const done=t.status==='completed';return `<
 function navFor(){
   const m=me();if(!m)return [];
   const r=m.role,N=[];
-  if(isFull(r)){N.push(['o_home','Overzicht','home'],['weddings','Weddings','heart'],['tasks','Taken','check'],['grp','Afdelingen'],['p_home','Planning','clip'],['s_home','Styling','sparkle'],['d_home','Decoratie','flower'],['c_home','Catering','dish'],['grp','Beheer'],['leads','Leads & klanten','user'],['finance','Financiën','euro'],['calendar','Kalender','cal'],['vendors','Leveranciers','truck'],['docs','Documenten','folder'],['team','Team & toegang','key'],['activity','Activiteit','clock']);if(r==='owner')N.splice(N.findIndex(n=>n[0]==='tasks')+1,0,['maquette','Atelier','palette']);return N;}
-  if(r==='planner')N.push(['p_home','Vandaag','home']);
+  if(isFull(r)){N.push(['o_home','Overzicht','home'],['weddings','Weddings','heart'],['tasks','Taken','check'],['grp','Afdelingen'],['p_home','Planning','clip'],['p_couples','Koppels','heart'],['p_ai','AI draaiboek','sparkle'],['s_home','Styling','sparkle'],['d_home','Decoratie','flower'],['c_home','Service','dish'],['r_home',OFFICE_NAME,'truck'],['grp','Beheer'],['leads','Leads & klanten','user'],['finance','Financiën','euro'],['calendar','Kalender','cal'],['vendors','Leveranciers','truck'],['docs','Documenten','folder'],['team','Team & toegang','key'],['activity','Activiteit','clock'],['grp','Bekijk als'],...Object.keys(VIEW_SLUG).map(k=>['as_'+k,ROLE_INFO[k].label,'eye']));N.splice(N.findIndex(n=>n[0]==='tasks')+1,0,['maquette','Atelier','palette']);return N;}
+  if(r==='planner')N.push(['p_home','Vandaag','home'],['p_couples','Mijn koppels','heart'],['p_ai','AI draaiboek','sparkle']);
   if(r==='stylist')N.push(['s_home','Mijn planning','cal'],['s_props','Moodboards','palette']);
   if(r==='decoration')N.push(['d_home','Opbouw','flower'],['d_inv','Inventaris','box']);
-  if(r==='catering')N.push(['c_home',"Menu's & gasten",'dish'],['c_tast','Proeverijen','spoon']);
+  if(r==='service')N.push(['c_home',"Service & menu's",'dish'],['c_tast','Proeverijen','spoon']);
+  if(r==='partners')N.push(['r_home','Vandaag','home']);
   N.push(['tasks','Taken','check']);
-  if(has('weddings'))N.push(['weddings','Weddings','heart']);
+  if(has('weddings')&&r!=='planner')N.push(['weddings','Weddings','heart']);
   if(has('calendar')&&r!=='stylist')N.push(['calendar','Kalender','cal']);
   if(has('calendar')&&r==='stylist')N.push(['calendar','Kalender','clock']);
   if(has('leads'))N.push(['leads','Leads & klanten','user']);
   if(has('vendors'))N.push(['vendors','Leveranciers','truck']);
   return N;
 }
-function allowed(page){const m=me();if(!m)return false;if(page==='maquette')return m.role==='owner';if(isFull(m.role))return true;if(page==='wedding')return has('weddings');return navFor().some(n=>n[0]===page);}
+function allowed(page){const m=me();if(!m)return false;if(page==='maquette')return isFull(m.role);if(isFull(m.role))return true;if(page==='wedding')return has('weddings');return navFor().some(n=>n[0]===page);}
 
+function viewBanner(m){return `<section class="bc-card" style="padding:14px 18px;gap:10px;border:1px solid var(--bc-line-strong)"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between"><span class="small">${ic('eye',16)} Je bekijkt het atelier als <b class="gold">${esc(ROLE_INFO[m.role].label)}</b> <span class="muted" data-no-translate>(ingelogd als ${esc(m.realName)})</span></span><button type="button" class="bc-btn ghost sm" onclick="BC.viewAs('')">${ic('left',16)}Terug naar mijn atelier</button></div>${chips(Object.keys(VIEW_SLUG).map(k=>[k,ROLE_INFO[k].label]),m.role,'BC.viewAs')}</section>`;}
 function shell(content){
   const m=me(),nav=navFor(),items=nav.filter(n=>n[0]!=='grp');
   const navHtml=nav.map(n=>n[0]==='grp'?`<div class="grp">${esc(n[1]).toUpperCase()}</div>`:`<button type="button" class="${st.page===n[0]||(st.page==='wedding'&&n[0]==='weddings')?'on':''}" onclick="BC.go('${n[0]}')">${ic(n[2])}<span>${esc(n[1])}</span></button>`).join('');
@@ -151,7 +166,7 @@ function shell(content){
   return `<div class="bc"><div class="bc-shell">
 <aside class="bc-side"><div class="bc-brand"><img src="./assets/img/monogram.png" alt="BC · Created once. Remembered forever."></div><nav class="bc-nav" aria-label="Hoofdmenu">${navHtml}</nav>
 <div class="bc-me"><div class="bc-avatar" data-no-translate>${esc(initials(m.name))}</div><div class="grow" style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-weight:500;font-size:14px" data-no-translate>${esc(m.name)}</span><span class="small muted">${esc(ROLE_INFO[m.role].label)}</span></div><button type="button" class="bc-icon sm" onclick="BC.logout()" aria-label="Afmelden" title="Afmelden">${ic('out',16)}</button></div></aside>
-<main class="bc-main"><div class="bc-mtop"><img src="./assets/img/monogram-mark.png" alt="Belles Creators"><div style="display:flex;align-items:center;gap:10px"><span class="small muted">${esc(ROLE_INFO[m.role].label)}</span><button type="button" class="bc-avatar" style="border:0" onclick="BC.sheet(true)" aria-label="Menu en account">${esc(initials(m.name))}</button></div></div>${content}</main>
+<main class="bc-main"><div class="bc-mtop"><img src="./assets/img/monogram-mark.png" alt="Belles Creators"><div style="display:flex;align-items:center;gap:10px"><span class="small muted">${esc(ROLE_INFO[m.role].label)}</span><button type="button" class="bc-avatar" style="border:0" onclick="BC.sheet(true)" aria-label="Menu en account">${esc(initials(m.name))}</button></div></div>${m.viewing?viewBanner(m):''}${content}</main>
 </div>${tabbar}${sheet}</div>`;
 }
 
@@ -192,20 +207,8 @@ function weekStrip(marks){
 }
 
 /* ---------- section renderers per wedding ---------- */
-function planningSection(w){
-  const ms=DB.milestones.filter(m=>m.wedding===w.id),rs=DB.runsheet.filter(r=>r.wedding===w.id).sort((a,b)=>a.time.localeCompare(b.time)),bk=DB.bookings.filter(b=>b.wedding===w.id);
-  const msHtml=ms.map(m=>`<div class="bc-row ${m.done?'done':''}"><div class="grow"><span class="t">${esc(m.label)}</span></div>${sw(m.done,`BC.toggleMs('${safeId(m.id)}')`,m.label)}</div>`).join('')||empty('Nog geen mijlpalen.');
-  const rsHtml=rs.map(r=>`<div class="bc-row"><div class="bc-date"><b style="font-size:20px">${esc(r.time)}</b></div><div class="grow"><span class="t">${esc(r.title)}</span></div><button type="button" class="bc-icon sm" onclick="BC.delRun('${safeId(r.id)}')" aria-label="Verwijder ${esc(r.title)}">${ic('x',14)}</button></div>`).join('')||empty('Het draaiboek is nog leeg.');
-  const bkHtml=bk.map(b=>{const v=DB.vendors.find(x=>x.id===b.vendor);return `<div class="bc-row"><div class="grow"><span class="t">${esc(v?.name||'Leverancier')}</span><span class="s">${esc(v?.category||'')}</span></div><span class="small muted">${b.booked?'Geboekt':'Open'}</span>${sw(b.booked,`BC.toggleBooking('${safeId(b.id)}')`,'Geboekt')}</div>`;}).join('')||empty('Nog geen leveranciers gekoppeld.');
-  const done=ms.filter(m=>m.done).length;
-  return `<div class="bc-grid wide">
-${card('Mijlpalen',`<div style="display:flex;gap:16px;align-items:center">${ring(pct(done,ms.length),'Mijlpalen')}<p class="small muted">${done} van ${ms.length} afgerond. Zet een schakelaar om zodra een stap klaar is.</p></div><div class="bc-list">${msHtml}</div>`)}
-${card('Draaiboek trouwdag',`<div class="bc-list">${rsHtml}</div><form class="bc-inline" onsubmit="BC.addRun(event,'${safeId(w.id)}')"><input type="time" name="time" required aria-label="Tijd" style="max-width:130px"><input name="title" required maxlength="80" placeholder="Bv. Openingsdans" aria-label="Onderdeel"><button class="bc-btn sm" type="submit">${ic('plus',16)}Toevoegen</button></form>`)}
-${card('Gasten & leveranciers',`${rng('Aantal gasten',w.guests||0,0,400,5,`BC.setGuests('${safeId(w.id)}',this.value)`,'gasten')}<div class="bc-list">${bkHtml}</div><button type="button" class="bc-btn ghost sm" onclick="BC.addBookingModal('${safeId(w.id)}')">${ic('plus',16)}Leverancier koppelen</button>`)}
-</div>`;
-}
 function stylingSection(w){
-  const b=boardOf(w.id),ap=DB.appointments.filter(a=>a.wedding===w.id).sort((x,y)=>(x.date+x.time).localeCompare(y.date+y.time)),pr=DB.approvals.filter(a=>a.wedding===w.id);
+  const b=boardOf(w.id),ap=DB.appointments.filter(a=>a.wedding===w.id&&a.dept!=='Planning').sort((x,y)=>(x.date+x.time).localeCompare(y.date+y.time)),pr=DB.approvals.filter(a=>a.wedding===w.id);
   const sw8=b.colors.map((c,i)=>`<label class="bc-swatch" style="background:${esc(c)};position:relative;cursor:pointer" title="Kleur ${i+1} aanpassen"><input type="color" value="${esc(c)}" onchange="BC.setColor('${safeId(w.id)}',${i},this.value)" aria-label="Kleur ${i+1}" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%"></label>`).join('');
   const prHtml=pr.map(p=>`<div class="bc-row" style="flex-wrap:wrap"><div class="grow" style="flex-basis:180px"><span class="t">${esc(p.title)}</span><span class="s">${esc(STATUS[p.status]||p.status)}</span></div>${seg([['pending','Afwachten'],['approved','Goedgekeurd'],['changes_requested','Wijzigen']],p.status,`BC.propStatus.bind(null,'${safeId(p.id)}')`)}</div>`).join('')||empty('Nog geen voorstellen.');
   const apHtml=ap.map(apptRow).join('')||empty('Geen afspraken gepland.');
@@ -239,6 +242,13 @@ function budgetSection(w){
   return `<div class="bc-grid wide">${card('Budget',`<div class="bc-grid tight"><div class="bc-stat"><span class="v gold">${eur(w.budget)}</span><span class="l">Budget</span></div><div class="bc-stat"><span class="v gold">${eur(w.spent)}</span><span class="l">Besteed</span></div></div>${bar(pct(w.spent,w.budget))}${rng('Budget',w.budget||0,0,150000,500,`BC.setBudget('${safeId(w.id)}',this.value)`,'EUR')}`)}
 ${card('Facturen',`<div class="bc-list">${inv.map(invoiceRow).join('')||empty('Geen facturen voor deze wedding.')}</div>`)}</div>`;
 }
+/* Intendance: suppliers booked per wedding and their invoices. */
+function partnersSection(w){
+  const bk=DB.bookings.filter(b=>b.wedding===w.id),inv=DB.invoices.filter(i=>i.wedding===w.id);
+  const bkHtml=bk.map(b=>{const v=DB.vendors.find(x=>x.id===b.vendor);return `<div class="bc-row"><div class="grow"><span class="t">${esc(v?.name||'Leverancier')}</span><span class="s">${esc(v?.category||'')}</span></div><span class="small muted">${b.booked?'Geboekt':'Open'}</span>${sw(b.booked,`BC.toggleBooking('${safeId(b.id)}')`,'Geboekt')}</div>`;}).join('')||empty('Nog geen leveranciers gekoppeld.');
+  return `<div class="bc-grid wide">${card('Leveranciers',`<div class="bc-list">${bkHtml}</div><button type="button" class="bc-btn ghost sm" onclick="BC.addBookingModal('${safeId(w.id)}')">${ic('plus',16)}Leverancier koppelen</button>`)}
+${card('Facturen',`<div class="bc-list">${inv.map(invoiceRow).join('')||empty('Geen facturen voor deze wedding.')}</div>`)}</div>`;
+}
 function invoiceRow(i){return `<div class="bc-row ${i.status==='paid'?'done':''}"><div class="grow"><span class="t">${esc(i.supplier)} · ${eur(i.total)}</span><span class="s">${esc(i.number)} · vervalt ${fdate(i.due)} · ${esc(wName(i.wedding))}</span></div><span class="small muted">${i.status==='paid'?'Betaald':'Open'}</span>${sw(i.status==='paid',`BC.toggleInvoice('${safeId(i.id)}')`,'Betaald')}</div>`;}
 
 /* ---------- pages ---------- */
@@ -247,12 +257,12 @@ P.o_home=function(){
   const nw=nextWedding(),open=openTasks(),unpaid=DB.invoices.filter(i=>i.status!=='paid'),newLeads=DB.leads.filter(l=>l.status==='new');
   const soon=iso(new Date(Date.now()+7*864e5)),t=todayIso();
   const attention=[
-    ...open.filter(x=>['urgent','high'].includes(x.priority)&&x.deadline<=soon).map(x=>({k:x.deadline,h:`<div class="bc-row"><div class="bc-date"><b>${short(x.deadline).d}</b><span>${esc(short(x.deadline).m)}</span></div><div class="grow"><span class="t">${esc(x.title)}</span><span class="s">${esc(x.dept)} · ${esc(wName(x.wedding))}</span></div>${prioPill(x.priority)}</div>`})),
+    ...open.filter(x=>['urgent','high'].includes(x.priority)&&x.deadline<=soon).map(x=>({k:x.deadline,h:`<div class="bc-row"><div class="bc-date"><b>${short(x.deadline).d}</b><span>${esc(short(x.deadline).m)}</span></div><div class="grow"><span class="t">${esc(x.title)}</span><span class="s">${esc(dl(x.dept))} · ${esc(wName(x.wedding))}</span></div>${prioPill(x.priority)}</div>`})),
     ...unpaid.map(i=>({k:i.due,h:`<div class="bc-row"><div class="bc-date"><b>${short(i.due).d}</b><span>${esc(short(i.due).m)}</span></div><div class="grow"><span class="t">Factuur ${esc(i.supplier)}</span><span class="s">${eur(i.total)} · ${i.due<t?'vervallen':'te betalen'}</span></div><span class="bc-pill ${i.due<t?'gold':'line'}">Financiën</span></div>`})),
     ...DB.catering.filter(c=>!c.tastingOk&&c.tasting&&c.tasting<=iso(new Date(Date.now()+14*864e5))).map(c=>({k:c.tasting,h:`<div class="bc-row"><div class="bc-date"><b>${short(c.tasting).d}</b><span>${esc(short(c.tasting).m)}</span></div><div class="grow"><span class="t">Proeverij nog niet bevestigd</span><span class="s">Catering · ${esc(wName(c.wedding))}</span></div><span class="bc-pill line">Catering</span></div>`})),
     ...DB.inventory.filter(i=>i.stock-i.reserved<=1).map(i=>({k:'9999',h:`<div class="bc-row"><div class="bc-date"><b>${i.stock-i.reserved}</b><span>vrij</span></div><div class="grow"><span class="t">${esc(i.name)}</span><span class="s">Decoratie · bijna volledig gereserveerd</span></div><span class="bc-pill line">Voorraad</span></div>`}))
   ].sort((a,b)=>a.k.localeCompare(b.k)).slice(0,8);
-  const depts=DEPTS.map(d=>{const p=deptProgress(d),o=openTasks(d).length,acc=DB.accounts.find(a=>a.role===DEPT_ROLE[d]&&a.active);return `<button type="button" class="bc-card" style="text-align:left;border:1px solid var(--bc-line);color:inherit" onclick="BC.go('${DEPT_HOME[d]}')"><div style="display:flex;gap:16px;align-items:center">${ring(p,d)}<div style="display:flex;flex-direction:column;gap:2px"><h3>${esc(d)}</h3><span class="small muted" data-no-translate>${esc(acc?acc.name:'Niemand toegewezen')}</span></div></div><span class="small">${o} open ${o===1?'taak':'taken'}</span></button>`;}).join('');
+  const depts=DEPTS.map(d=>{const p=deptProgress(d),o=openTasks(d).length,acc=DB.accounts.find(a=>a.role===DEPT_ROLE[d]&&a.active);return `<button type="button" class="bc-card" style="text-align:left;border:1px solid var(--bc-line);color:inherit" onclick="BC.go('${DEPT_HOME[d]}')"><div style="display:flex;gap:16px;align-items:center">${ring(p,d)}<div style="display:flex;flex-direction:column;gap:2px"><h3>${esc(dl(d))}</h3><span class="small muted" data-no-translate>${esc(acc?acc.name:'Niemand toegewezen')}</span></div></div><span class="small">${o} open ${o===1?'taak':'taken'}</span></button>`;}).join('');
   return top(`Jouw atelier, <span class="gold" style="font-style:italic">${esc(firstName())}</span>`,`<button type="button" class="bc-btn" onclick="BC.weddingModal()">${ic('plus',16)}Nieuwe wedding</button>`)+
   `<section class="bc-hero"><img class="wm" src="./assets/img/monogram-mark.png" alt="" aria-hidden="true"><span class="eyebrow">Eerstvolgende wedding</span><h2>${esc(nw?.couple||'Geen weddings')}</h2><p>${nw?esc(longDate(nw.date))+' · '+esc(nw.venue)+' · '+nw.guests+' gasten':''}</p><div style="display:flex;gap:10px;flex-wrap:wrap"><span class="bc-pill gold">Nog ${nw?daysUntil(nw.date):0} dagen</span>${nw?`<button type="button" class="bc-btn ghost sm" onclick="BC.openWedding('${safeId(nw.id)}')">Open wedding</button>`:''}</div></section>
 <div class="bc-grid tight">
@@ -265,19 +275,9 @@ P.o_home=function(){
 <div class="bc-grid wide">${card('Aandacht nodig',`<div class="bc-list">${attention.map(a=>a.h).join('')||empty('Alles loopt op schema.')}</div>`)}
 ${card('Laatste activiteit',`<div class="bc-list">${DB.log.slice(0,6).map(l=>`<div class="bc-row"><div class="grow"><span class="t">${esc(l.what)}</span><span class="s"><span data-no-translate>${esc(l.who)}</span> · ${esc(l.w)}</span></div></div>`).join('')||empty('Nog geen activiteit.')}</div>`,`<button type="button" class="bc-btn ghost sm" onclick="BC.go('activity')">Alles</button>`)}</div>`;
 };
-P.p_home=function(){
-  const nw=nextWedding(),mine=openTasks('Planning'),marks=new Set(mine.map(t=>t.deadline));DB.weddings.forEach(w=>marks.add(w.date));
-  const dayTasks=tasks('Planning').filter(t=>t.deadline===st.day),dayW=DB.weddings.filter(w=>w.date===st.day);
-  const w=wed(st.wid)||nw;
-  return top(`Vandaag, <span class="gold" style="font-style:italic">${esc(firstName())}</span>`,`<button type="button" class="bc-btn" onclick="BC.taskModal('Planning')">${ic('plus',16)}Taak</button>`)+
-  `<section class="bc-hero"><img class="wm" src="./assets/img/monogram-mark.png" alt="" aria-hidden="true"><span class="eyebrow">Planning</span><h2>${mine.length} open ${mine.length===1?'taak':'taken'}, <span class="gold" style="font-style:italic">${nw?daysUntil(nw.date):0} dagen</span> tot ${esc(nw?.couple||'')}</h2>${weekStrip(marks)}</section>
-<div class="bc-grid wide">${card(esc(longDate(st.day)),`<div class="bc-list">${dayW.map(x=>`<div class="bc-row"><span class="bc-pill gold">Trouwdag</span><div class="grow"><span class="t">${esc(x.couple)}</span><span class="s">${esc(x.venue)}</span></div></div>`).join('')}${dayTasks.map(t=>taskRow(t)).join('')||(dayW.length?'':empty('Niets gepland op deze dag.'))}</div>`)}
-${card('Mijn open taken',`<div class="bc-list">${mine.sort((a,b)=>a.deadline.localeCompare(b.deadline)).slice(0,6).map(t=>taskRow(t)).join('')||empty('Alles is afgevinkt.')}</div>`,`<button type="button" class="bc-btn ghost sm" onclick="BC.go('tasks')">Alle taken</button>`)}</div>
-<div style="display:flex;flex-direction:column;gap:12px"><span class="eyebrow">Wedding</span>${weddingChips()}</div>${w?planningSection(w):''}`;
-};
 P.s_home=function(){
-  const ap=DB.appointments.filter(a=>st.apptType==='Alle'||a.type===st.apptType).sort((x,y)=>(x.date+x.time).localeCompare(y.date+y.time));
-  const marks=new Set(DB.appointments.map(a=>a.date)),day=ap.filter(a=>a.date===st.day),next=ap.filter(a=>!a.done&&a.date>=todayIso());
+  const ap=DB.appointments.filter(a=>a.dept!=='Planning'&&(st.apptType==='Alle'||a.type===st.apptType)).sort((x,y)=>(x.date+x.time).localeCompare(y.date+y.time));
+  const marks=new Set(DB.appointments.filter(a=>a.dept!=='Planning').map(a=>a.date)),day=ap.filter(a=>a.date===st.day),next=ap.filter(a=>!a.done&&a.date>=todayIso());
   return top(`Mijn planning, <span class="gold" style="font-style:italic">${esc(firstName())}</span>`,`<button type="button" class="bc-btn" onclick="BC.apptModal('')">${ic('plus',16)}Afspraak</button>`)+
   `<section class="bc-hero"><img class="wm" src="./assets/img/monogram-mark.png" alt="" aria-hidden="true"><span class="eyebrow">Styling</span><h2>${next.length} komende ${next.length===1?'afspraak':'afspraken'}</h2>${weekStrip(marks)}</section>
 ${chips([['Alle','Alle'],...APPT_TYPES.map(t=>[t,t])],st.apptType,'BC.apptType')}
@@ -299,36 +299,40 @@ P.d_inv=function(){
 };
 P.c_home=function(){
   const w=wed(st.wid)||nextWedding(),tot=DB.catering.reduce((s,c)=>s+(wed(c.wedding)?.guests||0)+c.kids,0);
-  return top(`Menu's & gasten, <span class="gold" style="font-style:italic">${esc(firstName())}</span>`,`<button type="button" class="bc-btn ghost" onclick="BC.go('c_tast')">${ic('spoon',16)}Proeverijen</button><button type="button" class="bc-btn" onclick="BC.taskModal('Catering')">${ic('plus',16)}Taak</button>`)+
-  `<div class="bc-grid tight"><div class="bc-stat"><span class="v gold">${tot}</span><span class="l">Couverts gepland</span></div><div class="bc-stat"><span class="v gold">${DB.catering.filter(c=>!c.tastingOk).length}</span><span class="l">Proeverijen te bevestigen</span></div><div class="bc-stat"><span class="v gold">${openTasks('Catering').length}</span><span class="l">Open taken</span></div></div>
+  return top(`Service, <span class="gold" style="font-style:italic">${esc(firstName())}</span>`,`<button type="button" class="bc-btn ghost" onclick="BC.go('c_tast')">${ic('spoon',16)}Proeverijen</button><button type="button" class="bc-btn" onclick="BC.taskModal('Service')">${ic('plus',16)}Taak</button>`)+
+  `<div class="bc-grid tight"><div class="bc-stat"><span class="v gold">${tot}</span><span class="l">Couverts gepland</span></div><div class="bc-stat"><span class="v gold">${DB.catering.filter(c=>!c.tastingOk).length}</span><span class="l">Proeverijen te bevestigen</span></div><div class="bc-stat"><span class="v gold">${openTasks('Service').length}</span><span class="l">Open taken</span></div></div>
 <div style="display:flex;flex-direction:column;gap:12px"><span class="eyebrow">Wedding</span>${weddingChips()}</div>${w?cateringSection(w):''}
-${card('Mijn taken',`<div class="bc-list">${openTasks('Catering').map(t=>taskRow(t)).join('')||empty('Geen open taken.')}</div>`)}`;
+${card('Mijn taken',`<div class="bc-list">${openTasks('Service').map(t=>taskRow(t)).join('')||empty('Geen open taken.')}</div>`)}`;
 };
 P.c_tast=function(){
   const rows=upcoming().map(w=>{const c=cateringOf(w.id);return `<div class="bc-row" style="flex-wrap:wrap"><div class="grow" style="flex-basis:200px"><span class="t">${esc(w.couple)}</span><span class="s">Trouwdag ${fdate(w.date)} · ${esc(SERVICE[c.style])}</span></div><input type="date" value="${esc(c.tasting)}" onchange="BC.setTasting('${safeId(w.id)}',this.value)" aria-label="Datum proeverij" style="max-width:180px"><span class="small muted">${c.tastingOk?'Bevestigd':'Open'}</span>${sw(c.tastingOk,`BC.tasting('${safeId(w.id)}')`,'Bevestigd')}</div>`;}).join('');
   return top('Proeverijen')+card('Planning proeverijen',`<div class="bc-list">${rows}</div>`);
 };
 P.tasks=function(){
-  const m=me(),dept=isFull(m.role)?st.dept:ROLE_INFO[m.role].dept;
+  const m=me(),dept=isCoord(m.role)?st.dept:ROLE_INFO[m.role].dept;
   let ts=tasks(dept);if(st.filter==='open')ts=ts.filter(t=>t.status!=='completed');if(st.filter==='done')ts=ts.filter(t=>t.status==='completed');
   ts.sort((a,b)=>a.deadline.localeCompare(b.deadline));
   return top('Taken',`<button type="button" class="bc-btn" onclick="BC.taskModal('${dept==='Alle'?'Planning':dept}')">${ic('plus',16)}Nieuwe taak</button>`)+
-  `${isFull(m.role)?chips([['Alle','Alle afdelingen'],...DEPTS.map(d=>[d,d])],st.dept,'BC.deptFilter'):''}${seg([['open','Open'],['done','Klaar'],['all','Alles']],st.filter,'BC.taskFilter')}
-${card(esc(dept==='Alle'?'Alle afdelingen':dept),`<div class="bc-list">${ts.map(t=>taskRow(t)).join('')||empty('Geen taken in deze lijst.')}</div>`)}`;
+  `${isCoord(m.role)?chips([['Alle','Alle afdelingen'],...DEPTS.map(d=>[d,dl(d)])],st.dept,'BC.deptFilter'):''}${seg([['open','Open'],['done','Klaar'],['all','Alles']],st.filter,'BC.taskFilter')}
+${card(esc(dept==='Alle'?'Alle afdelingen':dl(dept)),`<div class="bc-list">${ts.map(t=>taskRow(t)).join('')||empty('Geen taken in deze lijst.')}</div>`)}`;
 };
 P.weddings=function(){
   return top('Weddings',isOwner()?`<button type="button" class="bc-btn" onclick="BC.weddingModal()">${ic('plus',16)}Nieuwe wedding</button>`:'')+`<div class="bc-grid">${upcoming().map(w=>`<button type="button" class="bc-card" style="text-align:left;border:1px solid var(--bc-line);color:inherit" onclick="BC.openWedding('${safeId(w.id)}')"><div class="head"><span class="bc-pill">Over ${daysUntil(w.date)} dagen</span><span class="small muted">${esc(w.package)}</span></div><h3 style="font-size:30px">${esc(w.couple)}</h3><p class="small muted">${fdate(w.date)} · ${esc(w.venue)} · ${w.guests} gasten</p>${isOwner()?`<div style="display:flex;align-items:center;gap:12px"><div style="flex:1">${bar(pct(w.spent,w.budget))}</div><span class="small" style="color:#f1d6a0">${pct(w.spent,w.budget)}% budget</span></div>`:''}</button>`).join('')}</div>`;
 };
 P.wedding=function(){
   const w=wed(st.detail);if(!w)return P.weddings();
-  const m=me(),mine=ROLE_INFO[m.role].dept,full=isFull(m.role)||m.role==='planner';
-  const tabs=[['overzicht','Overzicht'],...DEPTS.filter(d=>full||d===mine).map(d=>[d,d])];if(isFull(m.role))tabs.push(['budget','Budget']);
+  const m=me(),mine=ROLE_INFO[m.role].dept,coord=isCoord(m.role);
+  const tabs=coord?[['overzicht','Dossier'],['tijdlijn','Tijdlijn'],['draaiboek','Draaiboek'],['team','Team'],['leveranciers','Leveranciers'],...DEPTS.filter(d=>d!=='Planning'&&(d!=='Office'||isFull(m.role))).map(d=>[d,dl(d)])]:[['overzicht','Overzicht'],[mine,dl(mine)]];
+  if(isFull(m.role))tabs.push(['budget','Budget']);
   if(!tabs.some(t=>t[0]===st.tab))st.tab='overzicht';
   let body='';
-  if(st.tab==='Planning')body=planningSection(w);else if(st.tab==='Styling')body=stylingSection(w);else if(st.tab==='Decoratie')body=decorSection(w);else if(st.tab==='Catering')body=cateringSection(w);else if(st.tab==='budget')body=budgetSection(w);
-  else body=`<div class="bc-grid">${DEPTS.map(d=>{const ts=tasks(d).filter(t=>t.wedding===w.id),o=ts.filter(t=>t.status!=='completed');return card(esc(d),`<p class="small muted">${o.length} open van ${ts.length} taken</p><div class="bc-list">${o.slice(0,3).map(t=>taskRow(t,false)).join('')||empty('Niets open.')}</div>`);}).join('')}</div>`;
-  return `<div><button type="button" class="bc-btn ghost sm" onclick="BC.go('weddings')">${ic('left',16)}Alle weddings</button></div>
-<section class="bc-hero"><img class="wm" src="./assets/img/monogram-mark.png" alt="" aria-hidden="true"><span class="eyebrow">${esc(w.package)} · nog ${daysUntil(w.date)} dagen</span><h2>${esc(w.couple)}</h2><p>${esc(longDate(w.date))} · ${esc(w.venue)} · ${w.guests} gasten · planner ${esc(w.planner)}</p></section>
+  if(st.tab==='tijdlijn')body=timelineSection(w);else if(st.tab==='draaiboek')body=runsheetSection(w);else if(st.tab==='team')body=teamSection(w);else if(st.tab==='leveranciers')body=vendorsReadSection(w);
+  else if(st.tab==='Styling')body=stylingSection(w);else if(st.tab==='Decoratie')body=decorSection(w);else if(st.tab==='Service')body=cateringSection(w);else if(st.tab==='Office')body=partnersSection(w);else if(st.tab==='budget')body=budgetSection(w);
+  else if(coord)body=dossierSection(w);
+  else body=`<div class="bc-grid">${DEPTS.map(d=>{const ts=tasks(d).filter(t=>t.wedding===w.id),o=ts.filter(t=>t.status!=='completed');return card(esc(dl(d)),`<p class="small muted">${o.length} open van ${ts.length} taken</p><div class="bc-list">${o.slice(0,3).map(t=>taskRow(t,false)).join('')||empty('Niets open.')}</div>`);}).join('')}</div>`;
+  const cp=teamMember(w,'Planning');
+  return `<div><button type="button" class="bc-btn ghost sm" onclick="BC.go('${m.role==='planner'?'p_couples':'weddings'}')">${ic('left',16)}${m.role==='planner'?'Mijn koppels':'Alle weddings'}</button></div>
+<section class="bc-hero"><img class="wm" src="./assets/img/monogram-mark.png" alt="" aria-hidden="true"><span class="eyebrow">${esc(w.package)} · nog ${daysUntil(w.date)} dagen</span><h2>${esc(w.couple)}</h2><p>${esc(longDate(w.date))} · ${esc(w.venue)} · ${w.guests} gasten · coordinator <span data-no-translate>${esc(cp?cp.name.split(' ')[0]:w.planner||'—')}</span></p></section>
 ${seg(tabs,st.tab,'BC.wTab')}${body}`;
 };
 P.leads=function(){
@@ -389,9 +393,10 @@ P.activity=function(){return top('Activiteit')+card('Logboek',`<div class="bc-li
 function calEvents(){
   const m=me(),dept=ROLE_INFO[m.role].dept,ev=[];
   DB.weddings.forEach(w=>w.date&&ev.push({d:w.date,t:w.couple,k:'w',full:'Trouwdag '+w.couple}));
-  tasks(dept||'Alle').forEach(x=>x.deadline&&ev.push({d:x.deadline,t:x.title,k:'d',task:x,done:x.status==='completed',full:x.title+' · '+x.dept}));
-  if(!dept||dept==='Styling')DB.appointments.forEach(a=>ev.push({d:a.date,t:a.time+' '+a.title,k:'a',done:a.done,full:a.time+' · '+a.title+' · '+a.place}));
-  if(!dept||dept==='Catering')DB.catering.filter(c=>c.tasting).forEach(c=>ev.push({d:c.tasting,t:'Proeverij',k:'c',done:c.tastingOk,full:'Proeverij '+wName(c.wedding)}));
+  tasks(dept||'Alle').forEach(x=>x.deadline&&ev.push({d:x.deadline,t:x.title,k:'d',task:x,done:x.status==='completed',full:x.title+' · '+dl(x.dept)}));
+  if(!dept||dept==='Planning')coordAppts().forEach(a=>ev.push({d:a.date,t:a.time+' '+a.title,k:'a',done:a.done,full:a.time+' · '+a.title+' · '+wName(a.wedding)}));
+  if(!dept||dept==='Styling')DB.appointments.filter(a=>a.dept!=='Planning').forEach(a=>ev.push({d:a.date,t:a.time+' '+a.title,k:'a',done:a.done,full:a.time+' · '+a.title+' · '+a.place}));
+  if(!dept||dept==='Service')DB.catering.filter(c=>c.tasting).forEach(c=>ev.push({d:c.tasting,t:'Proeverij',k:'c',done:c.tastingOk,full:'Proeverij '+wName(c.wedding)}));
   return ev;
 }
 P.calendar=function(){
@@ -409,21 +414,148 @@ P.calendar=function(){
   const sel=(byDay[st.calDay]||[]).sort((a,b)=>order[a.k]-order[b.k]);
   const label={w:'Trouwdag',d:'Deadline',a:'Afspraak',c:'Proeverij'};
   const selHtml=sel.map(e=>e.task?taskRow(e.task):`<div class="bc-row"><span class="bc-pill ${e.k==='w'?'gold':'line'}">${label[e.k]}</span><div class="grow"><span class="t">${esc(e.full)}</span></div></div>`).join('')||empty('Nog niets gepland. Voeg hieronder een deadline toe.');
-  const depts=isFull(m.role)?DEPTS:[ROLE_INFO[m.role].dept];
+  const depts=isCoord(m.role)?DEPTS:[ROLE_INFO[m.role].dept];
   const monthName=first.toLocaleDateString('nl-BE',{month:'long'});
   return top('Kalender',`<button type="button" class="bc-btn" onclick="BC.calPick('${safeId(st.calDay)}');document.getElementById('bcDeadline')?.focus()">${ic('plus',16)}Deadline</button>`)+
   `<section class="bc-card">
 <div class="bc-calhead"><div class="month"><span class="script">${esc(monthName.charAt(0).toUpperCase()+monthName.slice(1))}</span><b>${y}</b></div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bc-btn ghost sm" onclick="BC.calToday()">Vandaag</button><button type="button" class="bc-icon sm" onclick="BC.calMove(-1)" aria-label="Vorige maand">${ic('left',16)}</button><button type="button" class="bc-icon sm" onclick="BC.calMove(1)" aria-label="Volgende maand">${ic('right',16)}</button></div></div>
-<div class="bc-legend"><span><i class="bc-dot-w"></i>Trouwdag</span><span><i class="bc-dot-d"></i>Deadline</span>${(!ROLE_INFO[m.role].dept||ROLE_INFO[m.role].dept==='Styling')?'<span><i class="bc-dot-a"></i>Afspraak</span>':''}${(!ROLE_INFO[m.role].dept||ROLE_INFO[m.role].dept==='Catering')?'<span><i class="bc-dot-c"></i>Proeverij</span>':''}</div>
+<div class="bc-legend"><span><i class="bc-dot-w"></i>Trouwdag</span><span><i class="bc-dot-d"></i>Deadline</span>${(!ROLE_INFO[m.role].dept||['Styling','Planning'].includes(ROLE_INFO[m.role].dept))?'<span><i class="bc-dot-a"></i>Afspraak</span>':''}${(!ROLE_INFO[m.role].dept||ROLE_INFO[m.role].dept==='Service')?'<span><i class="bc-dot-c"></i>Proeverij</span>':''}</div>
 <div class="bc-cal">${['MA','DI','WO','DO','VR','ZA','ZO'].map(d=>`<span class="dow">${d}</span>`).join('')}${grid}</div></section>
 <div class="bc-grid wide">${card(esc(longDate(st.calDay)),`<div class="bc-list">${selHtml}</div>`,'','rich')}
-${card('Deadline toevoegen',`<form onsubmit="BC.addDeadline(event)"><label class="bc-field"><span>Wat moet er klaar zijn?</span><input id="bcDeadline" name="title" required maxlength="150" placeholder="Bv. Bloemen bevestigen"></label><div class="bc-inline"><label class="bc-field"><span>Datum</span><input type="date" name="deadline" required value="${esc(st.calDay)}"></label><label class="bc-field"><span>Prioriteit</span><select name="priority">${Object.entries(PRIO).map(([k,l])=>`<option value="${k}" ${k==='medium'?'selected':''}>${l}</option>`).join('')}</select></label></div><div class="bc-inline"><label class="bc-field"><span>Wedding</span><select name="wedding">${weddingOptions(st.wid)}</select></label><label class="bc-field"><span>Afdeling</span><select name="dept">${depts.map(d=>`<option>${d}</option>`).join('')}</select></label></div><button class="bc-btn" type="submit">${ic('plus',16)}In de kalender zetten</button></form>`)}</div>`;
+${card('Deadline toevoegen',`<form onsubmit="BC.addDeadline(event)"><label class="bc-field"><span>Wat moet er klaar zijn?</span><input id="bcDeadline" name="title" required maxlength="150" placeholder="Bv. Bloemen bevestigen"></label><div class="bc-inline"><label class="bc-field"><span>Datum</span><input type="date" name="deadline" required value="${esc(st.calDay)}"></label><label class="bc-field"><span>Prioriteit</span><select name="priority">${Object.entries(PRIO).map(([k,l])=>`<option value="${k}" ${k==='medium'?'selected':''}>${l}</option>`).join('')}</select></label></div><div class="bc-inline"><label class="bc-field"><span>Wedding</span><select name="wedding">${weddingOptions(st.wid)}</select></label><label class="bc-field"><span>Afdeling</span><select name="dept">${depts.map(d=>`<option value="${d}">${esc(dl(d))}</option>`).join('')}</select></label></div><button class="bc-btn" type="submit">${ic('plus',16)}In de kalender zetten</button></form>`)}</div>`;
+};
+P.r_home=function(){
+  const t=todayIso(),openBk=DB.bookings.filter(b=>!b.booked&&wed(b.wedding)),unpaid=DB.invoices.filter(i=>i.status!=='paid').sort((a,b)=>(a.due||'').localeCompare(b.due||'')),mine=openTasks('Office');
+  const w=wed(st.wid)||nextWedding();
+  return top(`${esc(OFFICE_NAME)}, <span class="gold" style="font-style:italic">${esc(firstName())}</span>`,`<button type="button" class="bc-btn ghost" onclick="BC.go('vendors')">${ic('truck',16)}Leveranciers</button><button type="button" class="bc-btn" onclick="BC.taskModal('Office')">${ic('plus',16)}Taak</button>`)+
+  `<div class="bc-grid tight"><div class="bc-stat"><span class="v gold">${openBk.length}</span><span class="l">Leveranciers nog te boeken</span></div><div class="bc-stat"><span class="v gold">${unpaid.length}</span><span class="l">Facturen open</span></div><div class="bc-stat"><span class="v gold">${unpaid.filter(i=>i.due&&i.due<t).length}</span><span class="l">Vervallen</span></div><div class="bc-stat"><span class="v gold">${mine.length}</span><span class="l">Open taken</span></div></div>
+<div class="bc-grid wide">${card('Te betalen facturen',`<div class="bc-list">${unpaid.map(invoiceRow).join('')||empty('Alles is betaald.')}</div>`,'','rich')}
+${card('Mijn taken',`<div class="bc-list">${mine.map(x=>taskRow(x)).join('')||empty('Geen open taken.')}</div>`)}</div>
+<div style="display:flex;flex-direction:column;gap:12px"><span class="eyebrow">Wedding</span>${weddingChips()}</div>${w?partnersSection(w):''}`;
 };
 P.vendors=function(){return top('Leveranciers',`<button type="button" class="bc-btn" onclick="BC.vendorModal()">${ic('plus',16)}Leverancier</button>`)+`<div class="bc-grid">${DB.vendors.map(v=>{const b=DB.bookings.filter(x=>x.vendor===v.id);return `<section class="bc-card"><h3>${esc(v.name)}</h3><p class="small muted">${esc(v.category)} · ${esc(v.city)}</p><div class="bc-list">${b.map(x=>`<div class="bc-row"><div class="grow"><span class="t">${esc(wName(x.wedding))}</span></div><span class="small muted">${x.booked?'Geboekt':'Open'}</span>${sw(x.booked,`BC.toggleBooking('${safeId(x.id)}')`,'Geboekt')}</div>`).join('')||empty('Nog niet gekoppeld.')}</div></section>`;}).join('')}</div>`;};
 
+/* ---------- Wedding coordinator ---------- */
+const COORD_APPT=['Kennismaking','Planningsgesprek','Locatiebezoek','Proefopstelling','Evaluatie'];
+/* Standard timeline: months before the wedding day. */
+const TIMELINE=[[12,'Kennismaking & budget'],[11,'Locatie vastleggen'],[10,'Fotograaf & videograaf boeken'],[9,'Cateraar kiezen'],[8,'Save-the-dates versturen'],[7,'Moodboard & stijl goedkeuren'],[6,'Muziek & entertainment boeken'],[5,'Bloemen & decoratie vastleggen'],[4,'Uitnodigingen versturen'],[3,'Menu & proeverij'],[2,'Gastenlijst & tafelschikking'],[1,'Draaiboek finaal, leveranciers briefen'],[0.25,'Laatste controle met het koppel']];
+const RUN_OWNERS=[['Planning','Coordinator'],['Styling','Styliste'],['Decoratie','Decoratie'],['Service','Service'],['Office',OFFICE_NAME],['Koppel','Koppel'],['Partner','Leverancier']];
+const runOwner=k=>(RUN_OWNERS.find(o=>o[0]===k)||[,''])[1];
+const isCoord=r=>isFull(r)||r==='planner';
+function monthsBefore(date,m){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()-Math.round(m*30.4));return iso(d);}
+function clientOf(w){return DB.clients.find(c=>c.id===w.client_id)||null;}
+function dossierOf(w){if(!Array.isArray(w.notes))w.notes=[];if(!w.team||typeof w.team!=='object')w.team={};if(w.email===undefined)w.email=clientOf(w)?.email||'';if(w.phone===undefined)w.phone='';return w;}
+function teamMember(w,dept){const id=dossierOf(w).team[dept];const a=id&&DB.accounts.find(x=>x.id===id);if(a)return a;return DB.accounts.find(x=>normRole(x.role)===DEPT_ROLE[dept]&&x.active)||null;}
+function weddingStats(w){const ms=DB.milestones.filter(m=>m.wedding===w.id),ts=DB.tasks.filter(t=>t.wedding===w.id),bk=DB.bookings.filter(b=>b.wedding===w.id);
+  return {ms:ms.length,msDone:ms.filter(m=>m.done).length,open:ts.filter(t=>t.status!=='completed').length,bk:bk.length,bkDone:bk.filter(b=>b.booked).length,days:daysUntil(w.date)};}
+function coordAppts(){return DB.appointments.filter(a=>a.dept==='Planning');}
+function dateRow(d,main,sub,pill){const s=short(d);return `<div class="bc-row"><div class="bc-date"><b>${s.d}</b><span>${esc(s.m)}</span></div><div class="grow"><span class="t">${main}</span><span class="s">${sub}</span></div>${pill||''}</div>`;}
+function attention(){
+  const t=todayIso(),soon=iso(new Date(Date.now()+60*864e5)),out=[];
+  prepare();
+  DB.tasks.filter(x=>x.status!=='completed'&&x.deadline&&x.deadline<t&&wed(x.wedding)).forEach(x=>out.push({k:x.deadline,h:dateRow(x.deadline,esc(x.title),`${esc(dl(x.dept))} · ${esc(wName(x.wedding))}`,'<span class="bc-pill gold">Te laat</span>')}));
+  const lateMs={};DB.milestones.filter(m=>!m.done&&m.due&&m.due<t&&wed(m.wedding)).forEach(m=>(lateMs[m.wedding]=lateMs[m.wedding]||[]).push(m));
+  Object.entries(lateMs).forEach(([wid,ms])=>{ms.sort((a,b)=>a.due.localeCompare(b.due));const m=ms[0];out.push({k:m.due,h:dateRow(m.due,ms.length===1?esc(m.label):`${ms.length} stappen van de tijdlijn achter`,`Tijdlijn · ${esc(wName(wid))}`,`<button type="button" class="bc-btn ghost sm" onclick="BC.openWedding('${safeId(wid)}');BC.wTab('tijdlijn')">Bekijk</button>`)});});
+  DB.bookings.filter(b=>!b.booked).forEach(b=>{const w=wed(b.wedding);if(!w||!w.date||w.date<t||w.date>soon)return;const v=DB.vendors.find(x=>x.id===b.vendor);out.push({k:w.date,h:dateRow(w.date,`${esc(v?.name||'Leverancier')} nog niet geboekt`,`${esc(v?.category||'')} · ${esc(w.couple)} · nog ${daysUntil(w.date)} dagen`,`<span class="bc-pill line">${esc(OFFICE_NAME)}</span>`)});});
+  return out.sort((a,b)=>a.k.localeCompare(b.k));
+}
+function coordApptRow(a){const s=short(a.date);return `<div class="bc-row ${a.done?'done':''}"><div class="bc-date"><b>${s.d}</b><span>${esc(s.m)}</span></div><div class="grow"><span class="t">${esc(a.title)}</span><span class="s">${esc(a.time)} · ${esc(a.type)}${a.place?' · '+esc(a.place):''} · ${esc(wName(a.wedding))}</span></div>${chk(a.done,`BC.toggleAppt('${safeId(a.id)}')`,'Afspraak afgerond')}</div>`;}
+
+P.p_home=function(){
+  const nw=nextWedding(),t=todayIso(),mine=openTasks('Planning'),ap=coordAppts();
+  const marks=new Set([...mine.map(x=>x.deadline),...ap.map(a=>a.date)]);DB.weddings.forEach(w=>marks.add(w.date));
+  const dayW=DB.weddings.filter(w=>w.date===st.day),dayA=ap.filter(a=>a.date===st.day).sort((a,b)=>a.time.localeCompare(b.time)),dayT=mine.filter(x=>x.deadline===st.day);
+  const att=attention(),next=ap.filter(a=>!a.done&&a.date>=t).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  const s=nw?weddingStats(nw):null;
+  return top(`Vandaag, <span class="gold" style="font-style:italic">${esc(firstName())}</span>`,`<button type="button" class="bc-btn ghost" onclick="BC.apptModal('','Planning')">${ic('cal',16)}Afspraak</button><button type="button" class="bc-btn" onclick="BC.taskModal('Planning')">${ic('plus',16)}Taak</button>`)+
+  `<section class="bc-hero"><img class="wm" src="./assets/img/monogram-mark.png" alt="" aria-hidden="true"><span class="eyebrow">Volgende trouwdag</span>${nw?`<h2><span class="gold" style="font-style:italic">Nog ${s.days} ${s.days===1?'dag':'dagen'}</span> tot ${esc(nw.couple)}</h2><p>${esc(longDate(nw.date))} · ${esc(nw.venue)} · ${nw.guests} gasten</p><div style="display:flex;gap:10px;flex-wrap:wrap"><span class="bc-pill">${s.msDone}/${s.ms} mijlpalen</span><span class="bc-pill">${s.bkDone}/${s.bk} leveranciers geboekt</span><button type="button" class="bc-btn ghost sm" onclick="BC.openWedding('${safeId(nw.id)}')">Open dossier</button></div>`:'<h2>Nog geen weddings gepland</h2>'}${weekStrip(marks)}</section>
+<div class="bc-grid wide">${card(esc(longDate(st.day)),`<div class="bc-list">${dayW.map(x=>`<div class="bc-row"><span class="bc-pill gold">Trouwdag</span><div class="grow"><span class="t">${esc(x.couple)}</span><span class="s">${esc(x.venue)}</span></div></div>`).join('')}${dayA.map(coordApptRow).join('')}${dayT.map(x=>taskRow(x)).join('')}${dayW.length+dayA.length+dayT.length?'':empty('Niets gepland op deze dag.')}</div>`,'','rich')}
+${card('Aandacht nodig',`<div class="bc-list">${att.slice(0,8).map(a=>a.h).join('')||empty('Alles loopt op schema.')}</div>`)}
+${card('Mijn open taken',`<div class="bc-list">${mine.sort((a,b)=>a.deadline.localeCompare(b.deadline)).slice(0,6).map(x=>taskRow(x)).join('')||empty('Alles is afgevinkt.')}</div>`,`<button type="button" class="bc-btn ghost sm" onclick="BC.go('tasks')">Alle taken</button>`)}
+${card('Komende afspraken met koppels',`<div class="bc-list">${next.slice(0,6).map(coordApptRow).join('')||empty('Geen afspraken gepland.')}</div>`,`<button type="button" class="bc-btn ghost sm" onclick="BC.apptModal('','Planning')">${ic('plus',16)}Afspraak</button>`)}</div>`;
+};
+P.p_couples=function(){
+  const t=todayIso(),ws=upcoming(),fut=ws.filter(w=>w.date>=t),past=ws.filter(w=>w.date<t);
+  const cardFor=w=>{dossierOf(w);const s=weddingStats(w),p=pct(s.msDone,s.ms);return `<button type="button" class="bc-card" style="text-align:left;border:1px solid var(--bc-line);color:inherit" onclick="BC.openWedding('${safeId(w.id)}')"><div class="head"><span class="bc-pill ${s.days<=30&&w.date>=t?'gold':''}">${w.date>=t?`Nog ${s.days} dagen`:'Voorbij'}</span><span class="small muted">${esc(w.package)}</span></div><div style="display:flex;gap:16px;align-items:center">${ring(p,'Voortgang')}<div style="display:flex;flex-direction:column;gap:2px;min-width:0"><h3 style="font-size:26px" data-no-translate>${esc(w.couple)}</h3><span class="small muted">${fdate(w.date)} · ${esc(w.venue)}</span></div></div><div class="bc-grid tight" style="grid-template-columns:repeat(3,1fr)"><div class="bc-stat"><span class="v gold">${s.open}</span><span class="l">Open taken</span></div><div class="bc-stat"><span class="v gold">${s.bkDone}/${s.bk}</span><span class="l">Geboekt</span></div><div class="bc-stat"><span class="v gold">${w.guests||0}</span><span class="l">Gasten</span></div></div><span class="small muted" data-no-translate>${esc(w.email||'Geen e-mail')}${w.phone?' · '+esc(w.phone):''}</span></button>`;};
+  return top('Mijn <span class="gold" style="font-style:italic">koppels</span>',isOwner()?`<button type="button" class="bc-btn" onclick="BC.weddingModal()">${ic('plus',16)}Nieuwe wedding</button>`:`<button type="button" class="bc-btn ghost" onclick="BC.go('leads')">${ic('user',16)}Leads</button>`)+
+  `<div class="bc-grid">${fut.map(cardFor).join('')||empty('Nog geen koppels.')}</div>${past.length?`<span class="eyebrow">Al getrouwd</span><div class="bc-grid">${past.map(cardFor).join('')}</div>`:''}`;
+};
+
+/* Dossier sections */
+function dossierSection(w){
+  dossierOf(w);
+  const notes=[...w.notes].sort((a,b)=>b.date.localeCompare(a.date)).map(n=>`<div class="bc-row"><div class="bc-date"><b>${short(n.date).d}</b><span>${esc(short(n.date).m)}</span></div><div class="grow"><span class="t">${esc(n.text)}</span><span class="s" data-no-translate>${esc(n.who||'')}</span></div><button type="button" class="bc-icon sm" onclick="BC.delNote('${safeId(w.id)}','${safeId(n.id)}')" aria-label="Verwijder notitie">${ic('x',14)}</button></div>`).join('')||empty('Nog geen notities.');
+  const summary=DEPTS.filter(d=>d!=='Planning').map(d=>{const ts=tasks(d).filter(x=>x.wedding===w.id),o=ts.filter(x=>x.status!=='completed'),a=teamMember(w,d);return `<div class="bc-row"><div class="grow"><span class="t">${esc(dl(d))}</span><span class="s" data-no-translate>${esc(a?a.name:'Niemand toegewezen')}</span></div><span class="small muted">${o.length} open</span></div>`;}).join('');
+  return `<div class="bc-grid wide">
+${card('Het koppel',`<form onsubmit="BC.saveDossier(event,'${safeId(w.id)}')"><div class="bc-inline"><label class="bc-field"><span>E-mail</span><input type="email" name="email" maxlength="120" value="${esc(w.email)}"></label><label class="bc-field"><span>Telefoon</span><input name="phone" maxlength="40" value="${esc(w.phone)}"></label></div><div class="bc-inline"><label class="bc-field"><span>Locatie</span><input name="venue" maxlength="80" value="${esc(w.venue)}"></label><label class="bc-field"><span>Gasten</span><input type="number" name="guests" min="0" max="2000" value="${esc(w.guests||0)}"></label></div><div class="bc-inline"><label class="bc-field"><span>Trouwdag</span><input type="date" name="date" value="${esc(w.date)}"></label><label class="bc-field"><span>Pakket</span><select name="package">${['Essential','Signature','Prestige'].map(p=>`<option ${p===w.package?'selected':''}>${p}</option>`).join('')}</select></label></div><button class="bc-btn sm" type="submit">Opslaan</button></form>`,'','rich')}
+${card('Notities van gesprekken',`<form class="bc-inline" onsubmit="BC.addNote(event,'${safeId(w.id)}')"><input name="text" required maxlength="300" placeholder="Bv. Wil een verrassingsact na het diner" aria-label="Notitie"><button class="bc-btn sm" type="submit">${ic('plus',16)}</button></form><div class="bc-list">${notes}</div>`)}
+${card('Afdelingen',`<div class="bc-list">${summary}</div>`,`<button type="button" class="bc-btn ghost sm" onclick="BC.wTab('team')">Team</button>`)}
+${card('Afspraken met het koppel',`<div class="bc-list">${coordAppts().filter(a=>a.wedding===w.id).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(coordApptRow).join('')||empty('Nog geen afspraken.')}</div><button type="button" class="bc-btn ghost sm" onclick="BC.apptModal('${safeId(w.id)}','Planning')">${ic('plus',16)}Afspraak inplannen</button>`)}
+</div>`;
+}
+function timelineSection(w){
+  const t=todayIso(),ms=DB.milestones.filter(m=>m.wedding===w.id).sort((a,b)=>(a.due||'0').localeCompare(b.due||'0')),done=ms.filter(m=>m.done).length;
+  const rows=ms.map(m=>{const late=!m.done&&m.due&&m.due<t;const s=short(m.due);return `<div class="bc-row ${m.done?'done':''}"><div class="bc-date"><b>${m.due?s.d:'—'}</b><span>${m.due?esc(s.m):''}</span></div><div class="grow"><span class="t">${esc(m.label)}</span><span class="s">${m.due?fdate(m.due):'Geen datum'}</span></div>${late?'<span class="bc-pill gold">Te laat</span>':''}${sw(m.done,`BC.toggleMs('${safeId(m.id)}')`,m.label)}</div>`;}).join('')||empty('Nog geen tijdlijn.');
+  const hasStd=ms.some(m=>m.std);
+  return `<div class="bc-grid wide">${card('Tijdlijn tot de trouwdag',`<div style="display:flex;gap:16px;align-items:center">${ring(pct(done,ms.length),'Tijdlijn')}<p class="small muted">${done} van ${ms.length} stappen afgerond. Nog ${daysUntil(w.date)} dagen tot ${fdate(w.date)}.</p></div>${hasStd||!w.date?'':`<button type="button" class="bc-btn ghost sm" onclick="BC.stdTimeline('${safeId(w.id)}')">${ic('sparkle',16)}Standaard tijdlijn van 12 maanden toevoegen</button>`}<div class="bc-list">${rows}</div><form class="bc-inline" onsubmit="BC.addMs(event,'${safeId(w.id)}')"><input name="label" required maxlength="80" placeholder="Nieuwe stap" aria-label="Nieuwe stap"><input type="date" name="due" aria-label="Datum" style="max-width:170px"><button class="bc-btn sm" type="submit">${ic('plus',16)}</button></form>`,'','rich')}</div>`;
+}
+function runsheetSection(w){
+  const rs=DB.runsheet.filter(r=>r.wedding===w.id).sort((a,b)=>a.time.localeCompare(b.time));
+  const rows=rs.map(r=>`<div class="bc-row"><div class="bc-date"><b style="font-size:20px">${esc(r.time)}</b></div><div class="grow"><span class="t">${esc(r.title)}</span>${r.notes?`<span class="s">${esc(r.notes)}</span>`:''}</div>${r.owner?`<span class="bc-pill line">${esc(runOwner(r.owner))}</span>`:''}<button type="button" class="bc-icon sm" onclick="BC.delRun('${safeId(r.id)}')" aria-label="Verwijder ${esc(r.title)}">${ic('x',14)}</button></div>`).join('')||empty('Het draaiboek is nog leeg. Laat de AI een eerste versie maken.');
+  return `<div class="bc-grid wide">${card('Draaiboek van de trouwdag',`<p class="small muted">${esc(longDate(w.date))} · ${esc(w.venue)}</p><div class="bc-list">${rows}</div><form class="bc-inline" onsubmit="BC.addRun(event,'${safeId(w.id)}')"><input type="time" name="time" required aria-label="Tijd" style="max-width:120px"><input name="title" required maxlength="80" placeholder="Bv. Openingsdans" aria-label="Onderdeel"><select name="owner" aria-label="Wie" style="max-width:150px">${RUN_OWNERS.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('')}</select><button class="bc-btn sm" type="submit">${ic('plus',16)}</button></form>`,`<button type="button" class="bc-btn sm" onclick="BC.aiFor('${safeId(w.id)}')">${ic('sparkle',16)}AI draaiboek</button>`,'rich')}</div>`;
+}
+function teamSection(w){
+  dossierOf(w);
+  const rows=DEPTS.map(d=>{const role=DEPT_ROLE[d],opts=DB.accounts.filter(a=>normRole(a.role)===role&&a.active),cur=teamMember(w,d),o=tasks(d).filter(x=>x.wedding===w.id&&x.status!=='completed').length;
+    return `<div class="bc-row" style="flex-wrap:wrap"><span class="bc-avatar" data-no-translate>${esc(initials(cur?.name||'?'))}</span><div class="grow" style="flex-basis:160px"><span class="t">${esc(d==='Planning'?'Wedding coordinator':ROLE_INFO[role].label)}</span><span class="s">${o} open ${o===1?'taak':'taken'} voor dit koppel</span></div><select aria-label="Wie" style="max-width:190px" onchange="BC.setTeam('${safeId(w.id)}','${d}',this.value)">${opts.length?opts.map(a=>`<option value="${safeId(a.id)}" ${cur&&a.id===cur.id?'selected':''} data-no-translate>${esc(a.name)}</option>`).join(''):'<option value="">Nog niemand</option>'}</select>${d==='Planning'?'':`<button type="button" class="bc-btn ghost sm" onclick="BC.handover('${d}','${safeId(w.id)}')">${ic('plus',16)}Taak doorgeven</button>`}</div>`;}).join('');
+  return `<div class="bc-grid wide">${card('Team voor deze wedding',`<div class="bc-list">${rows}</div><p class="small muted">Een doorgegeven taak verschijnt meteen in het dashboard van die collega.</p>`,'','rich')}
+${card('Doorgegeven taken',`<div class="bc-list">${DB.tasks.filter(x=>x.wedding===w.id&&x.dept!=='Planning'&&x.status!=='completed').sort((a,b)=>a.deadline.localeCompare(b.deadline)).map(x=>taskRow(x,false)).join('')||empty('Geen open taken bij collega\'s.')}</div>`)}</div>`;
+}
+function vendorsReadSection(w){
+  const bk=DB.bookings.filter(b=>b.wedding===w.id);
+  const rows=bk.map(b=>{const v=DB.vendors.find(x=>x.id===b.vendor);return `<div class="bc-row"><div class="grow"><span class="t">${esc(v?.name||'Leverancier')}</span><span class="s">${esc(v?.category||'')}${v?.city?' · '+esc(v.city):''}</span></div><span class="bc-pill ${b.booked?'ok':'line'}">${b.booked?'Geboekt':'Nog open'}</span></div>`;}).join('')||empty('Nog geen leveranciers gekoppeld.');
+  return `<div class="bc-grid wide">${card('Leveranciers',`<div class="bc-list">${rows}</div><p class="small muted">De ${esc(OFFICE_NAME)} boekt en volgt de leveranciers op. Vraag iets via een taak.</p><button type="button" class="bc-btn ghost sm" onclick="BC.handover('Office','${safeId(w.id)}')">${ic('plus',16)}Taak voor ${esc(OFFICE_NAME)}</button>`)}</div>`;
+}
+
+/* AI draaiboek */
+function aiDemoSchedule(o){
+  const toMin=t=>{const [h,m]=t.split(':').map(Number);return h*60+m;},fmt=m=>{m=((m%1440)+1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60);};
+  const c=toMin(o.start||'14:00'),svc=o.service||'seated';
+  const items=[
+    [-330,'Opbouw decoratie ceremonie en zaal','Decoratie','Volgens de opbouwlijst'],
+    [-240,'Haar & make-up bruid en getuigen','Styling',''],
+    [-150,'Leveranciers aanwezig, briefing door de coordinator','Planning','Fotograaf, DJ, cateraar'],
+    [-90,'First look en koppelshoot','Partner','Fotograaf'],
+    [-30,'Ontvangst gasten, welkomstdrankje','Service',''],
+    [0,'Ceremonie','Planning',''],
+    [45,'Felicitaties en groepsfoto','Partner','Fotograaf'],
+    [75,'Receptie met hapjes','Service',''],
+    [150,'Gasten naar tafel','Service',''],
+    [165,svc==='walking'?'Walking dinner':svc==='buffet'?'Opening buffet':'Voorgerecht','Service',''],
+    [225,'Speeches','Koppel',''],
+    [240,svc==='seated'?'Hoofdgerecht':'Tweede ronde','Service',''],
+    [300,'Taart aansnijden','Koppel',''],
+    [330,'Openingsdans','Koppel',''],
+    [335,'Feest','Partner','DJ'],
+  ];
+  let e=toMin(o.end||'02:00');while(e<=c+340)e+=1440;
+  items.push([e-c-120,'Late night snack','Service',''],[e-c-15,'Laatste dans en uitzwaaien','Planning',''],[e-c,'Afbouw','Decoratie','']);
+  return items.map(([d,title,owner,notes])=>({time:fmt(c+d),title,owner,notes}));
+}
+P.p_ai=function(){
+  const a=st.ai||(st.ai={wid:st.wid||nextWedding()?.id||'',start:'14:00',end:'02:00',text:'',result:null,busy:false,demo:false,err:''});
+  if(!wed(a.wid))a.wid=nextWedding()?.id||'';
+  const w=wed(a.wid),svc=w?cateringOf(w.id).style:'seated';
+  const res=a.result?a.result.map(r=>`<div class="bc-row"><div class="bc-date"><b style="font-size:20px">${esc(r.time)}</b></div><div class="grow"><span class="t">${esc(r.title)}</span>${r.notes?`<span class="s">${esc(r.notes)}</span>`:''}</div>${r.owner?`<span class="bc-pill line">${esc(runOwner(r.owner)||r.owner)}</span>`:''}</div>`).join(''):'';
+  return top('AI <span class="gold" style="font-style:italic">draaiboek</span>')+
+  `<section class="bc-hero"><img class="wm" src="./assets/img/monogram-mark.png" alt="" aria-hidden="true"><span class="eyebrow">${ic('sparkle',14)} Wedding schedule</span><h2>Beschrijf de dag, de AI zet het draaiboek op papier</h2><p>Je kiest daarna zelf of je het overneemt. Alles blijft aanpasbaar.</p></section>
+<div class="bc-grid wide">${card('Wat weet je al?',`<form onsubmit="BC.aiRun(event)"><label class="bc-field"><span>Koppel</span><select name="wid" onchange="BC.aiWedding(this.value)">${weddingOptions(a.wid)}</select></label>${w?`<p class="small muted">${esc(longDate(w.date))} · ${esc(w.venue)} · ${w.guests} gasten · ${esc(SERVICE[svc])}</p>`:''}<div class="bc-inline"><label class="bc-field"><span>Start ceremonie</span><input type="time" name="start" value="${esc(a.start)}" required></label><label class="bc-field"><span>Einde feest</span><input type="time" name="end" value="${esc(a.end)}" required></label></div><label class="bc-field"><span>Wensen en afspraken</span><textarea name="text" rows="6" maxlength="2000" placeholder="Bv. Ceremonie buiten in de tuin, receptie op het terras, zangeres tijdens het diner, verrassingsact van de getuigen, vuurwerk om 23u.">${esc(a.text)}</textarea></label><button class="bc-btn" type="submit" ${a.busy?'disabled':''}>${ic('sparkle',16)}${a.busy?'Bezig met schrijven…':'Maak draaiboek'}</button>${a.err?`<p class="small" role="alert" style="color:#f1d6a0">${esc(a.err)}</p>`:''}</form>`,'','rich')}
+${card('Voorstel',a.result?`${a.demo?'<p class="small muted">Voorbeeld zonder AI: de AI-sleutel staat nog niet op de server. Dit is een standaard draaiboek op basis van je starttijd.</p>':''}<div class="bc-list">${res}</div><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="bc-btn sm" onclick="BC.aiApply(true)">Draaiboek vervangen</button><button type="button" class="bc-btn ghost sm" onclick="BC.aiApply(false)">Toevoegen aan draaiboek</button></div>`:empty('Vul links in wat je weet en klik op Maak draaiboek.'))}</div>`;
+};
+
 /* ---------- main render ---------- */
-/* Atelier: maquette-studio (owner only, not admin). Loaded on demand from assets/maquette.js. */
-const MQ_VER='20261129a';
+/* Atelier: maquette-studio (Architect and admin). Loaded on demand from assets/maquette.js. */
+const MQ_VER='20261201c';
 function loadMaquette(){
   if(window.BCMaquette&&window.BCAI)return Promise.resolve();
   if(loadMaquette.p)return loadMaquette.p;
@@ -436,7 +568,7 @@ function loadMaquette(){
 }
 P.maquette=function(){
   setTimeout(()=>{const h=document.getElementById('mqHost');if(!h||h.dataset.on)return;h.dataset.on='1';
-    loadMaquette().then(()=>window.BCMaquette.gallery(h,{cloud:CLOUD,toast,owner:()=>me()?.role==='owner'})).catch(()=>{h.innerHTML=empty('Het atelier kon niet geladen worden. Probeer opnieuw.');});},0);
+    loadMaquette().then(()=>window.BCMaquette.gallery(h,{cloud:CLOUD,toast,owner:()=>isFull(me()?.role)})).catch(()=>{h.innerHTML=empty('Het atelier kon niet geladen worden. Probeer opnieuw.');});},0);
   return top('Atelier <span class="gold" style="font-style:italic">· maquettes</span>')+`<div id="mqHost">${empty('Atelier laden…')}</div>`;
 };
 
@@ -492,16 +624,16 @@ function mergeState(remote){
 async function cloudLoadData(){
   let remote=await CLOUD.loadState();
   if(remote===null){const b=blankState();for(const k of LOCAL_ONLY)delete b[k];await CLOUD.seedState(b);remote=b;}
-  const accounts=(await CLOUD.listProfiles()).map(p=>({id:p.id,name:p.name||p.email,email:p.email,role:p.role,active:p.active}));
+  const accounts=(await CLOUD.listProfiles()).map(p=>({id:p.id,name:p.name||p.email,email:p.email,role:normRole(p.role),active:p.active}));
   DB=mergeState(remote);DB.accounts=accounts;DB.documents=[];cs.docs=null;
 }
 function cloudBusy(on){cs.busy=on;render();}
 function cloudFail(e){cs.busy=false;cs.err=(e&&e.message)||'Er ging iets mis';cs.pin='';render();}
 async function cloudEnter(withIntro){
-  if(!ROLE_INFO[CLOUD.profile?.role]){await CLOUD.signOut().catch(()=>{});cs.phase='email';throw new Error('Je account heeft een rol die deze versie van het atelier nog niet kent. Herlaad de pagina of vraag het na.');}
+  if(!ROLE_INFO[normRole(CLOUD.profile?.role)]){await CLOUD.signOut().catch(()=>{});cs.phase='email';throw new Error('Je account heeft een rol die deze versie van het atelier nog niet kent. Herlaad de pagina of vraag het na.');}
   await cloudLoadData();
   CLOUD.unlock();cs.phase='ready';cs.busy=false;cs.err='';cs.pin='';cs.pin1='';
-  const p=CLOUD.profile;st.page=ROLE_INFO[p.role].home;st.day=todayIso();
+  const p=CLOUD.profile;st.page=ROLE_INFO[normRole(p.role)].home;st.day=todayIso();
   if(withIntro){log('Aangemeld');save();}
   render();window.scrollTo(0,0);
   if(withIntro)playIntro(introName(p));
@@ -550,7 +682,7 @@ ${field('Wachtwoord','<input type="password" name="password" autocomplete="curre
 ${errHtml()}${cs.msg?`<p class="small muted" role="status">${esc(cs.msg)}</p>`:''}
 <button class="bc-btn" type="submit" ${cs.busy?'disabled':''}>${cs.busy?'Bezig…':'Inloggen'}</button>
 <button type="button" class="bc-btn ghost sm" onclick="BC.cPhase('forgot')">Wachtwoord vergeten?</button></form>
-<p class="small muted" style="max-width:420px">Alleen voor het Belles Creators-team. Een account krijg je van de owner.</p>`);
+<p class="small muted" style="max-width:420px">Alleen voor het Belles Creators-team. Een account krijg je van de Architect.</p>`);
   if(cs.phase==='forgot')return wrap(`<img src="./assets/img/monogram-mark.png" alt="Belles Creators" style="width:150px;height:auto">
 <div><h1 style="font-size:34px">Wachtwoord vergeten</h1><p class="muted">Je krijgt een link om een nieuw wachtwoord te kiezen.</p></div>
 <form onsubmit="BC.cForgot(event)" style="display:flex;flex-direction:column;gap:12px;width:100%;max-width:360px;text-align:left">
@@ -571,7 +703,7 @@ function cloudTeamRows(){
   const meId=CLOUD.profile?.id;
   return `<div class="bc-list">${DB.accounts.map(a=>`<div class="bc-row" style="flex-wrap:wrap"><span class="bc-avatar" data-no-translate>${esc(initials(a.name))}</span><div class="grow" style="flex-basis:160px"><span class="t" data-no-translate>${esc(a.name)}</span><span class="s" data-no-translate>${esc(ROLE_INFO[a.role]?.label||a.role)} · ${esc(a.email||'')}</span></div>${a.id===meId?'<span class="bc-pill gold">Jij</span>':`<button type="button" class="bc-btn ghost sm" onclick="BC.cResetPin('${safeId(a.id)}')">PIN resetten</button>${sw(a.active,`BC.toggleAccount('${safeId(a.id)}')`,'Actief')}`}</div>`).join('')}</div><p class="small muted">Echte accounts op de beveiligde server. Uitgeschakelde accounts kunnen niet meer inloggen. PIN resetten: bij de volgende keer logt die persoon in met e-mail en wachtwoord en kiest een nieuwe PIN.</p>`;
 }
-async function cloudRefreshTeam(){const list=await CLOUD.listProfiles();DB.accounts=list.map(p=>({id:p.id,name:p.name||p.email,email:p.email,role:p.role,active:p.active}));render();}
+async function cloudRefreshTeam(){const list=await CLOUD.listProfiles();DB.accounts=list.map(p=>({id:p.id,name:p.name||p.email,email:p.email,role:normRole(p.role),active:p.active}));render();}
 async function cloudToggle(id){const a=DB.accounts.find(x=>x.id===id);if(!a)return;try{await CLOUD.setActive(id,!a.active);log('Account '+(!a.active?'geactiveerd':'gedeactiveerd')+': '+a.name);save();await cloudRefreshTeam();}catch(e){toast(e.message);render();}}
 function cloudInviteModal(){
   modal('Nieuw teamlid',field('Naam','<input name="name" required maxlength="80">')+field('E-mail','<input type="email" name="email" required maxlength="120">')+field('Afdeling',`<select name="role">${Object.keys(ROLE_INFO).filter(r=>!isFull(r)).map(r=>`<option value="${r}">${ROLE_INFO[r].label}</option>`).join('')}</select>`)+'<p class="small muted">Het teamlid krijgt een uitnodigingsmail van Belles Creators. Via de link kiest die persoon een eigen wachtwoord en PIN en komt meteen in het atelier. Geen mail ontvangen? Nodig hetzelfde e-mailadres gewoon opnieuw uit.</p>','BC.cInvite(event)','Uitnodiging sturen');
@@ -633,13 +765,34 @@ window.BC={
   calMove(n){const [y,m]=(st.calMonth||todayIso().slice(0,7)).split('-').map(Number);const d=new Date(y,m-1+n,1,12);st.calMonth=d.getFullYear()+'-'+pad(d.getMonth()+1);render();},
   calToday(){st.calMonth=todayIso().slice(0,7);st.calDay=todayIso();render();},
   calPick(d){if(!isDate(d))return;st.calDay=d;st.calMonth=d.slice(0,7);render();},
-  addDeadline(e){const f=formData(e),m=me(),title=val(f,'title'),w=val(f,'wedding'),dept=val(f,'dept'),prio=val(f,'priority'),dl=val(f,'deadline');const okDept=isFull(m.role)?DEPTS.includes(dept):dept===ROLE_INFO[m.role].dept;
+  addDeadline(e){const f=formData(e),m=me(),title=val(f,'title'),w=val(f,'wedding'),dept=val(f,'dept'),prio=val(f,'priority'),dl=val(f,'deadline');const okDept=isCoord(m.role)?DEPTS.includes(dept):dept===ROLE_INFO[m.role].dept;
     if(!title||!wed(w)||!okDept||!PRIO[prio]||!isDate(dl)){toast('Controleer de invoer');return;}
-    DB.tasks.push({id:uid('t'),wedding:w,title,dept,assignee:assigneeFor(dept),priority:prio,status:'todo',deadline:dl,client:false});st.calDay=dl;st.calMonth=dl.slice(0,7);commit('Deadline: '+title,w);toast('In de kalender gezet');},
-  go(p){st.page=p;st.sheet=false;if(p!=='wedding')st.detail=null;render();window.scrollTo(0,0);},
+    DB.tasks.push({id:uid('t'),wedding:w,title,dept,assignee:assigneeFor(dept,w),priority:prio,status:'todo',deadline:dl,client:false});st.calDay=dl;st.calMonth=dl.slice(0,7);commit('Deadline: '+title,w);toast('In de kalender gezet');},
+  viewAs(r){const real=realMe();if(!real||!isFull(real.role))return;st.viewAs=VIEW_SLUG[r]?r:null;st.page=null;st.detail=null;st.sheet=false;try{const u=new URL(location.href);if(st.viewAs)u.searchParams.set('als',VIEW_SLUG[st.viewAs]);else u.searchParams.delete('als');history.replaceState(null,'',u);}catch(e){}render();window.scrollTo(0,0);},
+  go(p){if(String(p).startsWith('as_')){BC.viewAs(p.slice(3));return;}st.page=p;st.sheet=false;if(p!=='wedding')st.detail=null;render();window.scrollTo(0,0);},
   sheet(o){st.sheet=!!o;render();},
   openWedding(id){if(!wed(id))return;st.detail=id;st.tab='overzicht';BC.go('wedding');},
   wTab(t){st.tab=t;render();},
+  /* wedding coordinator */
+  saveDossier(e,id){const w=wed(id),m=me();if(!w||!isCoord(m.role))return;const f=formData(e);dossierOf(w);w.email=val(f,'email').slice(0,120);w.phone=val(f,'phone').slice(0,40);w.venue=val(f,'venue')||w.venue;const g=parseInt(val(f,'guests'),10);if(g>=0&&g<=2000)w.guests=g;const d=val(f,'date');if(isDate(d))w.date=d;const p=val(f,'package');if(['Essential','Signature','Prestige'].includes(p))w.package=p;commit('Dossier bijgewerkt',id);toast('Opgeslagen');},
+  addNote(e,id){const w=wed(id),m=me();if(!w||!isCoord(m.role))return;const f=formData(e),text=val(f,'text');if(!text)return;dossierOf(w).notes.push({id:uid('n'),date:todayIso(),text:text.slice(0,300),who:m.name});commit('Notitie toegevoegd',id);},
+  delNote(id,nid){const w=wed(id);if(!w||!isCoord(me().role))return;dossierOf(w);w.notes=w.notes.filter(n=>n.id!==nid);commit('Notitie verwijderd',id);},
+  stdTimeline(id){const w=wed(id);if(!w||!w.date||!isCoord(me().role))return;/* steps that are already past get two weeks to catch up */const soon=[iso(new Date(Date.now()+14*864e5)),w.date].sort()[0];const have=new Set(DB.milestones.filter(m=>m.wedding===id).map(m=>m.label.toLowerCase()));let n=0;for(const [mo,label] of TIMELINE){if(have.has(label.toLowerCase()))continue;const due=monthsBefore(w.date,mo);DB.milestones.push({id:uid('ms'),wedding:id,label,done:false,due:due<soon?soon:due,std:true});n++;}DB.milestones.filter(m=>m.wedding===id).forEach(m=>{m.std=true;});commit('Standaard tijdlijn toegevoegd ('+n+' stappen)',id);},
+  addMs(e,id){if(!wed(id)||!isCoord(me().role))return;const f=formData(e),label=val(f,'label'),due=val(f,'due');if(!label)return;DB.milestones.push({id:uid('ms'),wedding:id,label:label.slice(0,80),done:false,due:isDate(due)?due:''});commit('Tijdlijn: '+label,id);},
+  setTeam(id,dept,aid){const w=wed(id);if(!w||!DEPTS.includes(dept)||!isCoord(me().role))return;const a=DB.accounts.find(x=>x.id===aid);dossierOf(w).team[dept]=a?a.id:'';if(dept==='Planning'&&a)w.planner=a.name.split(' ')[0];commit('Team: '+dl(dept)+' → '+(a?a.name:'niemand'),id);},
+  handover(dept,id){if(!DEPTS.includes(dept))return;if(wed(id))st.wid=id;BC.taskModal(dept);},
+  aiFor(id){if(!st.ai)st.ai={wid:id,start:'14:00',end:'02:00',text:'',result:null,busy:false,demo:false,err:''};st.ai.wid=id;st.ai.result=null;BC.go('p_ai');},
+  aiWedding(id){const a=st.ai;if(!a)return;const q=n=>document.querySelector(`.bc-main [name="${n}"]`);a.start=q('start')?.value||a.start;a.end=q('end')?.value||a.end;a.text=q('text')?.value??a.text;a.wid=id;a.result=null;render();},
+  async aiRun(e){const f=formData(e),a=st.ai,w=wed(val(f,'wid'));if(!a||!w||a.busy)return;a.wid=w.id;a.start=isTime(val(f,'start'))?val(f,'start'):'14:00';a.end=isTime(val(f,'end'))?val(f,'end'):'02:00';a.text=val(f,'text').slice(0,2000);a.err='';a.busy=true;render();
+    const c=cateringOf(w.id),payload={couple:w.couple,date:w.date,venue:w.venue,guests:w.guests||0,service:SERVICE[c.style],start:a.start,end:a.end,wishes:a.text,existing:DB.runsheet.filter(r=>r.wedding===w.id).map(r=>({time:r.time,title:r.title}))};
+    try{
+      if(!CLOUD||!CLOUD.aiSchedule)throw Object.assign(new Error('demo'),{demo:true});
+      const out=await CLOUD.aiSchedule(payload);const items=Array.isArray(out?.items)?out.items:[];
+      a.result=items.filter(x=>x&&isTime(String(x.time))&&x.title).slice(0,40).map(x=>({time:String(x.time),title:String(x.title).slice(0,80),owner:RUN_OWNERS.some(o=>o[0]===x.owner)?x.owner:'Planning',notes:String(x.notes||'').slice(0,160)}));a.demo=false;
+      if(!a.result.length)throw new Error('De AI gaf geen bruikbaar draaiboek terug. Probeer opnieuw.');
+    }catch(err){if(err.demo||err.status===404||err.code==='no_key'){a.result=aiDemoSchedule({start:a.start,end:a.end,service:c.style});a.demo=true;}else{a.result=null;a.err=err.message||'Er ging iets mis';}}
+    a.busy=false;render();},
+  aiApply(replace){const a=st.ai,w=a&&wed(a.wid);if(!w||!a.result||!isCoord(me().role))return;if(replace)DB.runsheet=DB.runsheet.filter(r=>r.wedding!==w.id);a.result.forEach(r=>DB.runsheet.push({id:uid('r'),wedding:w.id,time:r.time,title:r.title,owner:r.owner,notes:r.notes||''}));a.result=null;log('AI draaiboek '+(replace?'overgenomen':'toegevoegd'),w.id);save();st.page='wedding';st.detail=w.id;st.tab='draaiboek';render();window.scrollTo(0,0);toast('Draaiboek bijgewerkt');},
   pickW(id){st.wid=id;render();},
   pickDay(d){st.day=d;render();},
   week(n){st.weekOffset+=n;render();},
@@ -650,19 +803,19 @@ window.BC={
   /* login */
   pickAccount(id){st.login=id&&DB.accounts.some(a=>a.id===id)?id:null;st.pin='';st.pinErr=false;render();},
   key(k){if(k==='del'){st.pin=st.pin.slice(0,-1);st.pinErr=false;render();return;}if(st.pin.length>=4)return;st.pin+=k;st.pinErr=false;
-    if(st.pin.length===4){const a=DB.accounts.find(x=>x.id===st.login);if(a&&a.active&&a.pin===st.pin){try{localStorage.setItem(SESSION_KEY,a.id);}catch(e){}st.login=null;st.pin='';st.page=ROLE_INFO[a.role].home;st.day=todayIso();log('Aangemeld');save();playIntro(a.role==='owner'?'Belle':a.name.split(' ')[0]);}else{st.pin='';st.pinErr=true;}}
+    if(st.pin.length===4){const a=DB.accounts.find(x=>x.id===st.login);if(a&&a.active&&a.pin===st.pin){try{localStorage.setItem(SESSION_KEY,a.id);}catch(e){}st.login=null;st.pin='';st.page=ROLE_INFO[a.role].home;st.day=todayIso();log('Aangemeld');save();playIntro(a.role==='owner'?'Tyna':a.name.split(' ')[0]);}else{st.pin='';st.pinErr=true;}}
     render();},
   logout(){if(CLOUD){cloudLock();return;}try{localStorage.removeItem(SESSION_KEY);}catch(e){}st.page=null;st.sheet=false;st.login=null;render();window.scrollTo(0,0);},
   /* tasks */
   toggleTask(id){const t=DB.tasks.find(x=>x.id===id);if(!t)return;const m=me();if(!isFull(m.role)&&t.dept!==ROLE_INFO[m.role].dept&&m.role!=='planner')return;t.status=t.status==='completed'?'todo':'completed';commit((t.status==='completed'?'Taak afgevinkt: ':'Taak heropend: ')+t.title,t.wedding);},
-  taskModal(dept){const m=me(),depts=isFull(m.role)?DEPTS:[ROLE_INFO[m.role].dept];if(!depts.includes(dept))dept=depts[0];
-    modal('Nieuwe taak',field('Taak','<input name="title" required maxlength="150">')+field('Wedding',`<select name="wedding">${weddingOptions(st.wid)}</select>`)+field('Afdeling',`<select name="dept">${depts.map(d=>`<option ${d===dept?'selected':''}>${d}</option>`).join('')}</select>`)+field('Prioriteit',`<select name="priority">${Object.entries(PRIO).map(([k,l])=>`<option value="${k}" ${k==='medium'?'selected':''}>${l}</option>`).join('')}</select>`)+field('Deadline','<input type="date" name="deadline" required>'),'BC.addTask(event)');},
-  addTask(e){const f=formData(e),m=me(),title=val(f,'title'),w=val(f,'wedding'),dept=val(f,'dept'),prio=val(f,'priority'),dl=val(f,'deadline');const okDept=isFull(m.role)?DEPTS.includes(dept):dept===ROLE_INFO[m.role].dept;
+  taskModal(dept){const m=me(),depts=isCoord(m.role)?DEPTS:[ROLE_INFO[m.role].dept];if(!depts.includes(dept))dept=depts[0];
+    modal('Nieuwe taak',field('Taak','<input name="title" required maxlength="150">')+field('Wedding',`<select name="wedding">${weddingOptions(st.wid)}</select>`)+field('Afdeling',`<select name="dept">${depts.map(d=>`<option value="${d}" ${d===dept?'selected':''}>${esc(dl(d))}</option>`).join('')}</select>`)+field('Prioriteit',`<select name="priority">${Object.entries(PRIO).map(([k,l])=>`<option value="${k}" ${k==='medium'?'selected':''}>${l}</option>`).join('')}</select>`)+field('Deadline',`<input type="date" name="deadline" required value="${iso(new Date(Date.now()+7*864e5))}">`),'BC.addTask(event)');},
+  addTask(e){const f=formData(e),m=me(),title=val(f,'title'),w=val(f,'wedding'),dept=val(f,'dept'),prio=val(f,'priority'),dl=val(f,'deadline');const okDept=isCoord(m.role)?DEPTS.includes(dept):dept===ROLE_INFO[m.role].dept;
     if(!title||!wed(w)||!okDept||!PRIO[prio]||!isDate(dl)){toast('Controleer de invoer');return;}
-    DB.tasks.push({id:uid('t'),wedding:w,title,dept,assignee:assigneeFor(dept),priority:prio,status:'todo',deadline:dl,client:false});closeModal();commit('Nieuwe taak: '+title,w);toast('Taak toegevoegd');},
+    DB.tasks.push({id:uid('t'),wedding:w,title,dept,assignee:assigneeFor(dept,w),priority:prio,status:'todo',deadline:dl,client:false});closeModal();commit('Nieuwe taak: '+title,w);toast('Taak toegevoegd');},
   /* planning */
   toggleMs(id){const m=DB.milestones.find(x=>x.id===id);if(!m)return;m.done=!m.done;commit('Mijlpaal '+(m.done?'afgerond':'heropend')+': '+m.label,m.wedding);},
-  addRun(e,w){const f=formData(e),time=val(f,'time'),title=val(f,'title');if(!wed(w)||!isTime(time)||!title)return;DB.runsheet.push({id:uid('r'),wedding:w,time,title});commit('Draaiboek: '+title,w);},
+  addRun(e,w){const f=formData(e),time=val(f,'time'),title=val(f,'title'),owner=val(f,'owner');if(!wed(w)||!isTime(time)||!title)return;DB.runsheet.push({id:uid('r'),wedding:w,time,title,owner:RUN_OWNERS.some(o=>o[0]===owner)?owner:'Planning',notes:''});commit('Draaiboek: '+title,w);},
   delRun(id){const i=DB.runsheet.findIndex(x=>x.id===id);if(i<0)return;const r=DB.runsheet.splice(i,1)[0];commit('Draaiboek verwijderd: '+r.title,r.wedding);},
   setGuests(w,v){const x=wed(w);if(!x)return;x.guests=Math.max(0,Math.min(1000,parseInt(v,10)||0));commit('Gastenaantal: '+x.guests,w);},
   toggleBooking(id){const b=DB.bookings.find(x=>x.id===id);if(!b)return;b.booked=!b.booked;commit('Leverancier '+(b.booked?'geboekt':'vrijgegeven'),b.wedding);},
@@ -672,8 +825,8 @@ window.BC={
   addVendor(e){const f=formData(e),name=val(f,'name');if(!name)return;DB.vendors.push({id:uid('v'),name,category:val(f,'category'),city:val(f,'city')});closeModal();commit('Leverancier toegevoegd: '+name);},
   /* styling */
   toggleAppt(id){const a=DB.appointments.find(x=>x.id===id);if(!a)return;a.done=!a.done;commit('Afspraak '+(a.done?'afgerond':'heropend')+': '+a.title,a.wedding);},
-  apptModal(w){modal('Afspraak inplannen',field('Wedding',`<select name="wedding">${weddingOptions(w||st.wid)}</select>`)+field('Soort',`<select name="type">${APPT_TYPES.map(t=>`<option>${t}</option>`).join('')}</select>`)+field('Omschrijving','<input name="title" required maxlength="100">')+`<div class="bc-inline">${field('Datum',`<input type="date" name="date" required value="${esc(st.day||todayIso())}">`)}${field('Uur','<input type="time" name="time" required value="10:00">')}</div>`+field('Locatie','<input name="place" maxlength="60" value="Atelier">'),'BC.addAppt(event)');},
-  addAppt(e){const f=formData(e),w=val(f,'wedding'),type=val(f,'type'),title=val(f,'title'),date=val(f,'date'),time=val(f,'time');if(!wed(w)||!APPT_TYPES.includes(type)||!title||!isDate(date)||!isTime(time)){toast('Controleer de invoer');return;}DB.appointments.push({id:uid('ap'),wedding:w,type,title,date,time,place:val(f,'place'),done:false});st.day=date;closeModal();commit('Afspraak: '+title,w);toast('Afspraak ingepland');},
+  apptModal(w,dept){const coord=dept==='Planning',types=coord?COORD_APPT:APPT_TYPES;modal(coord?'Afspraak met het koppel':'Afspraak inplannen',field('Wedding',`<select name="wedding">${weddingOptions(w||st.wid)}</select>`)+field('Soort',`<select name="type">${types.map(t=>`<option>${t}</option>`).join('')}</select>`)+field('Omschrijving',`<input name="title" required maxlength="100" placeholder="${coord?'Bv. Tweede planningsgesprek':''}">`)+`<div class="bc-inline">${field('Datum',`<input type="date" name="date" required value="${esc(st.day||todayIso())}">`)}${field('Uur','<input type="time" name="time" required value="10:00">')}</div>`+field('Plaats','<input name="place" maxlength="80">')+`<input type="hidden" name="dept" value="${coord?'Planning':'Styling'}">`,'BC.addAppt(event)','Inplannen');},
+  addAppt(e){const f=formData(e),w=val(f,'wedding'),type=val(f,'type'),title=val(f,'title'),date=val(f,'date'),time=val(f,'time'),dept=val(f,'dept')==='Planning'?'Planning':'Styling';if(!wed(w)||!(dept==='Planning'?COORD_APPT:APPT_TYPES).includes(type)||!title||!isDate(date)||!isTime(time)){toast('Controleer de invoer');return;}DB.appointments.push({id:uid('ap'),wedding:w,type,title,date,time,place:val(f,'place'),done:false,dept});st.day=date;closeModal();commit('Afspraak: '+title,w);toast('Afspraak ingepland');},
   setColor(w,i,c){if(!/^#[0-9a-fA-F]{6}$/.test(c))return;const b=boardOf(w);b.colors[i]=c;commit('Kleurenpalet aangepast',w);},
   setTheme(e,w){const f=formData(e),t=val(f,'theme');if(!t)return;boardOf(w).theme=t;commit('Thema: '+t,w);},
   addProp(e,w){const f=formData(e),t=val(f,'title');if(!t||!wed(w))return;DB.approvals.push({id:uid('a'),wedding:w,title:t,status:'pending'});commit('Voorstel aangemaakt: '+t,w);},
@@ -697,7 +850,7 @@ window.BC={
   setTasting(w,v){if(v&&!isDate(v))return;cateringOf(w).tasting=v;commit('Proeverij gepland '+(v?fdate(v):''),w);},
   /* owner */
   setBudget(w,v){const x=wed(w);if(!x||!isOwner())return;x.budget=Math.max(0,parseInt(v,10)||0);commit('Budget aangepast',w);},
-  toggleInvoice(id){if(!isOwner())return;const i=DB.invoices.find(x=>x.id===id);if(!i)return;i.status=i.status==='paid'?'unpaid':'paid';commit('Factuur '+(i.status==='paid'?'betaald':'open')+': '+i.supplier,i.wedding);},
+  toggleInvoice(id){const m=me();if(!m||!(isFull(m.role)||m.role==='partners'))return;const i=DB.invoices.find(x=>x.id===id);if(!i)return;i.status=i.status==='paid'?'unpaid':'paid';commit('Factuur '+(i.status==='paid'?'betaald':'open')+': '+i.supplier,i.wedding);},
   leadStatus(id,s){const l=DB.leads.find(x=>x.id===id);if(!l||l.status==='converted'||!['new','contacted','consultation','lost'].includes(s))return;l.status=s;commit('Lead: '+l.name+' → '+(STATUS[s]||s));},
   convert(id){const l=DB.leads.find(x=>x.id===id);if(!l||l.status==='converted')return;const cid=uid('c'),wid=uid('w');DB.clients.push({id:cid,name:l.name,email:l.email});
     DB.weddings.push({id:wid,couple:l.name,date:l.wedding_date||'',venue:'Nog te bepalen',guests:l.guest_count||0,package:'Signature',status:'planning',budget:0,spent:0,planner:assigneeFor('Planning'),client_id:cid});
