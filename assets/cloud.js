@@ -124,7 +124,7 @@ const api={
     const {error}=await client().storage.from('maquettes').upload(path,blob,{contentType:blob.type||'image/png',upsert:false});
     if(error)throw new Error(errText(error));return path;
   },
-  /* AI Studio: image generation through the edge function `ai-maquette` (owner only). */
+  /* AI Studio: image generation through the edge function `ai-maquette` (Architect, admin, styliste, Decoration). */
   async aiImage(payload){
     const {data,error}=await client().functions.invoke('ai-maquette',{body:payload});
     if(error){let msg=errText(error),code='';const status=error.context&&error.context.status;try{const b=await error.context.json();if(b&&b.error)msg=b.error;if(b&&b.code)code=b.code;}catch(e){}
