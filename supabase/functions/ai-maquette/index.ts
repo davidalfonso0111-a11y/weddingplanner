@@ -1,5 +1,5 @@
 // Belles Creators · ai-maquette
-// Image generation for the Atelier AI Studio (owner only), powered by Google Gemini.
+// Image generation for the Atelier AI Studio (Architect, admin, styliste and Decoration), powered by Google Gemini.
 // POST { prompt, image?, refs?, region?, size?, forceRatio?, quality?, n? }  ->  { images: ["data:image/png;base64,..."] }
 //  - with `image` (data URL): edits that photo (add / remove / change things).
 //    Gemini has no mask input, so for an area edit the client sends `region` ({x,y,w,h} as 0..1
@@ -71,12 +71,14 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
-  // Only the Architect (owner) and the admin may use the AI: it costs money per image.
+  // Only the Architect (owner), the admin, the styliste (Showroom) and Decoration may use the AI: it costs money per image.
+  // can_use_studio() comes from 20261201010000_showroom_docs_names.sql; until that SQL ran, fall back to the old owner/admin check.
   const url = Deno.env.get("SUPABASE_URL")!;
   const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
   const asCaller = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
-  const { data: isOwner, error: ownerErr } = await asCaller.rpc("is_real_owner");
-  if (ownerErr || isOwner !== true) return json({ error: "Alleen de Architect of een admin kan de AI Studio gebruiken" }, 403);
+  let { data: allowed, error: roleErr } = await asCaller.rpc("can_use_studio");
+  if (roleErr) ({ data: allowed, error: roleErr } = await asCaller.rpc("is_real_owner"));
+  if (roleErr || allowed !== true) return json({ error: "Alleen de Architect, de admin, de styliste en Decoration kunnen de AI Studio gebruiken" }, 403);
 
   const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) return json({ error: "GEMINI_API_KEY ontbreekt op de server", code: "no_key" }, 503);

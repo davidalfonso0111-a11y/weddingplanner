@@ -8,7 +8,7 @@
 const CLOUD=window.BCCloud;
 const app=document.getElementById('app');
 const REG_KEY='bc_reg_uid';
-const ROLE={owner:'Architect',admin:'Admin',planner:'Wedding coordinator',stylist:'Styliste',decoration:'Decoratie-meesteres',service:'Service manager',catering:'Service manager',partners:'Vendor Manager'};
+const ROLE={owner:'Architect',admin:'Admin',planner:'Wedding coordinator',stylist:'Styliste',decoration:'Decoration',service:'Service manager',catering:'Service manager',partners:'Operations manager'};
 const s={phase:'boot',err:'',busy:false,pin:'',pin1:'',email:'',showPw:false};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const first=()=>String(CLOUD&&CLOUD.profile&&CLOUD.profile.name||'').split(' ')[0];

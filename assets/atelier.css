@@ -157,7 +157,18 @@ button.bc-stat:hover{border-color:var(--bc-line-strong)}
 body.bc-on .modal input:not([type=range]):not([type=checkbox]),body.bc-on .modal select,body.bc-on .modal textarea{
   width:100%;min-height:48px;padding:10px 16px;border-radius:16px;border:1px solid var(--bc-line);background:rgba(26,6,7,.6);color:var(--bc-text);font:400 15px var(--bc-sans);outline:none}
 .bc input:focus,.bc select:focus,.bc textarea:focus,body.bc-on .modal input:focus,body.bc-on .modal select:focus{border-color:var(--bc-gold-mid)}
-.bc select option,body.bc-on .modal select option{color:#111}
+.bc input,.bc select,.bc textarea,body.bc-on .modal input,body.bc-on .modal select,body.bc-on .modal textarea{color-scheme:dark}
+/* Dropdowns in the colours of the site: bordeaux with a gold arrow, cream text (no grey box with black letters). */
+.bc select,body.bc-on .modal select{-webkit-appearance:none;appearance:none;cursor:pointer;padding-right:44px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23e6c48f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 18px center/14px,linear-gradient(160deg,var(--bc-rose),var(--bc-ink));
+  border-color:var(--bc-line-strong);color:var(--bc-gold-hi)}
+.bc select:hover,body.bc-on .modal select:hover{border-color:var(--bc-gold-mid)}
+.bc select option,body.bc-on .modal select option{background:var(--bc-ink);color:var(--bc-text)}
+.bc select option:checked,body.bc-on .modal select option:checked{background:var(--bc-rose);color:var(--bc-gold-hi)}
+.bc select:disabled,.bc input:disabled,.bc textarea:disabled{opacity:.75;cursor:default}
+.bc fieldset.bc-fs{border:0;margin:0;padding:0;min-width:0}
+/* Draaiboek rows of the Service manager */
+.bc-row.bc-run.mine{background:linear-gradient(90deg,rgba(216,174,106,.14),rgba(216,174,106,0));border-radius:14px;padding-left:10px;padding-right:10px}
 .bc-inline{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
 .bc-inline > *{flex:1 1 140px}
 .bc-inline > button{flex:0 0 auto}
