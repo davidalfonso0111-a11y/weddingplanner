@@ -120,3 +120,11 @@
 .ai-custom .ai-tg b{font:500 14px var(--bc-sans,'Jost',sans-serif);letter-spacing:0;text-transform:none;color:#f6e8da}
 .ai-studio .ai-tg{text-transform:none;letter-spacing:0;color:#f6e8da;font-weight:400}
 .mq-ed .sw .hex{min-height:0!important;height:26px;width:78px!important;flex:0 0 auto;font-size:11.5px!important;padding:3px 6px!important;border-radius:8px!important}
+/* reference photos sent along with the AI text */
+.ai-refs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.ai-refimg{position:relative;width:56px;height:56px;border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--gl,rgba(230,196,143,.3))}
+.ai-refimg img{width:100%;height:100%;object-fit:cover;display:block}
+.ai-refimg button{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;border:0;background:rgba(20,4,5,.75);color:#fbe9c6;font-size:10px;line-height:20px;padding:0;cursor:pointer}
+.ai-refadd{border:1px dashed var(--gs,rgba(230,196,143,.45));background:transparent;color:#e9d3c0;border-radius:999px;padding:7px 14px;font:13px var(--bc-sans,'Jost',sans-serif);cursor:pointer}
+.ai-refadd:hover{border-color:var(--g,#e6c48f);color:#fbe9c6}
+.mq-pop .ai-refs{margin:2px 0}

@@ -108,7 +108,7 @@ function colorName(h){if(!isHex(h))return '';const c=rgb(h);let best='',bd=1e9;f
 const DEF={format:'board',moment:'dinner',styles:['luxe'],customStyle:'',palette:'velours',custom:['#7a1f2b','#e6c48f','#fbe9c6','#ffffff'],useCustom:false,colorAmount:'balanced',light:'golden',season:'',flowers:['roses','peonies'],customFlowers:'',flowerAmount:'balanced',tables:'long',elements:Object.fromEntries(ELEMENTS.map(e=>[e[0],!!e[3]])),customEls:'',strength:'medium',keep:true,ratio:'photo',quality:'medium',count:1,extra:'',avoid:'',couple:'',date:'',place:'',manual:false,prompt:''};
 let S=Object.assign(JSON.parse(JSON.stringify(DEF)),lsGet(LS,{}));
 S.elements=Object.assign({},DEF.elements,S.elements||{});
-const R={source:null,srcW:0,srcH:0,result:null,variants:[],history:[],busy:false,demoNote:false,showPrompt:false};
+const R={refs:[],source:null,srcW:0,srcH:0,result:null,variants:[],history:[],busy:false,demoNote:false,showPrompt:false};
 let host={cloud:null,toast:t=>console.log(t),create:null},root=null;
 const toast=t=>{try{host.toast(t);}catch(e){}};
 function persist(){const o={...S};lsSet(LS,o);}
@@ -144,18 +144,40 @@ const finalPrompt=()=>S.manual&&S.prompt.trim()?S.prompt.trim():buildPrompt();
 function sizeFor(w,h){const r=w&&h?w/h:1.5;return r>1.2?'1536x1024':r<.83?'1024x1536':'1024x1024';}
 function studioSize(){if(S.ratio==='photo')return sizeFor(R.srcW||3,R.srcH||2);return pick(RATIOS,S.ratio)[2];}
 
+/* ================= reference photos (sent with the text, shared with the editor) ================= */
+const MAX_REFS=3;
+const refsHTML=()=>`<div class="ai-refs">${R.refs.map((s,i)=>`<span class="ai-refimg"><img src="${s}" alt="Voorbeeldfoto ${i+1}"><button type="button" data-refdel="${i}" title="Verwijderen">✕</button></span>`).join('')}${R.refs.length<MAX_REFS?`<button type="button" class="ai-refadd" data-refadd title="Een foto meesturen als voorbeeld voor de AI">📎 ${R.refs.length?'Nog een foto':'Voorbeeldfoto meesturen'}</button>`:''}<input type="file" class="ai-reffile" accept="image/*" multiple hidden></div>`;
+const redrawRefs=()=>document.querySelectorAll('.ai-refs').forEach(n=>{n.outerHTML=refsHTML();});
+async function addRefs(files){
+  for(const f of files.filter(x=>/^image\//.test(x.type))){
+    if(R.refs.length>=MAX_REFS){toast('Maximaal '+MAX_REFS+' voorbeeldfoto’s');break;}
+    try{R.refs.push((await fileToData(f,1024)).src);}catch(e){toast(e.message);}
+  }
+  redrawRefs();
+}
+// Clicks/changes inside any .ai-refs block (studio or editor). Returns true when handled.
+function refsEvent(ev){
+  const t=ev.target;
+  if(ev.type==='change'){if(!t.classList||!t.classList.contains('ai-reffile'))return false;const f=[...t.files];t.value='';addRefs(f);return true;}
+  const b=t.closest&&t.closest('[data-refadd],[data-refdel]');if(!b)return false;
+  ev.stopPropagation();
+  if(b.dataset.refdel!=null){R.refs.splice(+b.dataset.refdel,1);redrawRefs();}
+  else b.closest('.ai-refs').querySelector('.ai-reffile').click();
+  return true;
+}
+
 /* ================= AI call (shared with the editor) ================= */
 function isDemo(){return !host.cloud||typeof host.cloud.aiImage!=='function';}
 async function generate(o){
-  // o: {prompt, image?, mask?, size?, quality?, n?, fidelity?}
+  // o: {prompt, image?, region?, size?, forceRatio?, quality?, n?}; the reference photos in R.refs always go along
   const n=clamp(o.n||1,1,4);
   if(!isDemo()){
     try{
-      const r=await host.cloud.aiImage({prompt:o.prompt,image:o.image||null,mask:o.mask||null,size:o.size||'auto',quality:o.quality||S.quality,n,fidelity:o.fidelity||null});
+      const r=await host.cloud.aiImage({prompt:o.prompt,image:o.image||null,region:o.region||null,size:o.size||'auto',forceRatio:!!o.forceRatio,quality:o.quality||S.quality,n,refs:R.refs});
       if(r&&Array.isArray(r.images)&&r.images.length)return {images:r.images,demo:false};
       throw new Error('Geen beeld ontvangen');
     }catch(e){
-      if(!(e&&(e.status===404||e.code==='no_key'||/not found|no_key|OPENAI_API_KEY/i.test(e.message||''))))throw e;
+      if(!(e&&(e.status===404||e.code==='no_key'||/not found|no_key|GEMINI_API_KEY/i.test(e.message||''))))throw e;
       if(!R.demoNote){R.demoNote=true;toast('De AI-functie is nog niet geïnstalleerd: je ziet een voorbeeldbeeld.');}
     }
   }
@@ -273,6 +295,7 @@ function render(){
       <div class="ai-lbl">Elementen</div><div class="ai-toggles">${ELEMENTS.map(e=>`<label class="ai-tg"><span class="bc-switch"><input type="checkbox" data-el="${e[0]}"${S.elements[e[0]]?' checked':''}><span></span></span>${esc(e[1])}</label>`).join('')}</div>
       <label class="bc-field"><span>Eigen elementen</span><input data-k="customEls" value="${esc(S.customEls)}" maxlength="300" placeholder="bv. een gouden schommel, ballonnenboog"></label>`),
     sec(10,'Wensen & wat je niet wil',`<label class="bc-field"><span>Extra wensen</span><textarea data-k="extra" rows="3" maxlength="1200" placeholder="Lange tafels met witte lopers, veel kaarslicht, pampasgras aan het altaar…">${esc(S.extra)}</textarea></label>
+      <div class="ai-lbl">Voorbeeldfoto’s <small>bv. een tafel, boeket of decor dat je mooi vindt: de AI gebruikt ze als inspiratie</small></div>${refsHTML()}
       <label class="bc-field"><span>Liever niet</span><input data-k="avoid" value="${esc(S.avoid)}" maxlength="400" placeholder="bv. ballonnen, felle kleuren, plastic"></label>`),
     sec(11,'AI-instellingen',`${R.source?`<div class="ai-lbl">Hoe sterk aanpassen</div>${seg('strength',STRENGTH,S.strength)}<label class="ai-tg"><span class="bc-switch"><input type="checkbox" data-k="keep"${S.keep?' checked':''}><span></span></span>Architectuur behouden (muren, ramen, vloer)</label>`:''}
       <div class="ai-lbl">Beeldverhouding</div>${seg('ratio',RATIOS,S.ratio)}<div class="ai-lbl">Kwaliteit</div>${seg('quality',QUALITY,S.quality)}
@@ -287,6 +310,7 @@ function render(){
   <div class="ai-right">${isDemo()?'<p class="ai-demo">Demomodus: het “na”-beeld is een nagebootst voorbeeld. Zodra de AI-functie op de server staat, maakt dit echte beelden.</p>':''}
   <section class="ai-card flat"><div class="ai-h">Voor / na</div>${prev}${varStrip}
   <div class="ai-refine"><input class="ai-ref" placeholder="Bijsturen: “maak de bloemen roze”, “voeg een lichtboog toe”…" maxlength="600"${R.result?'':' disabled'}><button type="button" class="bc-btn sm" data-a="refine"${R.result&&!R.busy?'':' disabled'}>Aanpassen</button></div>
+  ${refsHTML()}
   <div class="ai-quick">${QUICK.map(q=>`<button type="button" data-q="${esc(q)}"${R.result&&!R.busy?'':' disabled'}>${esc(q)}</button>`).join('')}</div>
   <div class="ai-acts"><button type="button" class="bc-btn ghost sm" data-a="again"${R.result&&!R.busy?'':' disabled'}>↻ Nieuwe variant</button><button type="button" class="bc-btn ghost sm" data-a="usesrc"${R.result&&!R.busy?'':' disabled'}>Verder vanaf dit beeld</button><button type="button" class="bc-btn ghost sm" data-a="dl"${R.result?'':' disabled'}>⬇ Beeld</button>
   <button type="button" class="bc-btn sm" data-a="open"${R.result&&!R.busy?'':' disabled'}>🎨 Bewerk in atelier</button></div>
@@ -325,7 +349,7 @@ function keepHistory(list){R.history=[...list,...R.history.filter(x=>!list.inclu
 function go(extra){
   return run(S.format==='mood'?'4 varianten worden ontworpen…':'De bruiloft wordt ontworpen…',async()=>{
     const prompt=finalPrompt()+(extra||''),n=S.format==='mood'?4:clamp(+S.count||1,1,4);
-    const r=await generate({prompt,image:R.source,size:studioSize(),n,fidelity:R.source&&S.keep?'high':null});
+    const r=await generate({prompt,image:R.source,size:studioSize(),forceRatio:S.ratio!=='photo',n});
     R.variants=r.images;R.result=r.images[0];keepHistory(r.images);
     toast(r.demo?'Voorbeeld klaar (demo)':'Maquette klaar: open hem in het atelier om verder te werken');
   });
@@ -347,6 +371,7 @@ async function openInAtelier(){
   });
 }
 function onClick(ev){
+  if(refsEvent(ev))return;
   const b=ev.target.closest('button,[data-a]');if(!b||!root.contains(b))return;
   if(b.dataset.g){
     const g=b.dataset.g,v=b.dataset.v;
@@ -395,7 +420,7 @@ function onInput(ev){
 function studio(el,h){
   host=Object.assign(host,h||{});root=el;el.classList.add('ai-studio');
   if(!el.dataset.bound){el.dataset.bound='1';
-    el.addEventListener('click',onClick);el.addEventListener('input',onInput);el.addEventListener('change',ev=>{if(ev.target.classList.contains('ai-file')){const f=ev.target.files[0];ev.target.value='';if(f)setSource(f);return;}if(ev.target.type==='color'||ev.target.type==='checkbox'&&ev.target.dataset.el)onInput(ev);});
+    el.addEventListener('click',onClick);el.addEventListener('input',onInput);el.addEventListener('change',ev=>{if(refsEvent(ev))return;if(ev.target.classList.contains('ai-file')){const f=ev.target.files[0];ev.target.value='';if(f)setSource(f);return;}if(ev.target.type==='color'||ev.target.type==='checkbox'&&ev.target.dataset.el)onInput(ev);});
     el.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.classList.contains('ai-ref')){ev.preventDefault();refine(ev.target.value);}});
     el.addEventListener('dragover',ev=>{if(ev.target.closest('.ai-drop')){ev.preventDefault();ev.target.closest('.ai-drop').classList.add('drag');}});
     el.addEventListener('dragleave',ev=>{const d=ev.target.closest('.ai-drop');if(d)d.classList.remove('drag');});
@@ -403,5 +428,5 @@ function studio(el,h){
   }
   render();
 }
-window.BCAI={studio,generate,isDemo:()=>isDemo(),setHost:h=>{host=Object.assign(host,h||{});},quick:QUICK,palette:()=>paletteColors(),styleHint:()=>{const st=S.styles.map(id=>pick(STYLES,id)[2]);if(S.customStyle.trim())st.push(S.customStyle.trim());return st.join('; ');},sizeFor,colorName,_buildPrompt:buildPrompt};
+window.BCAI={studio,generate,isDemo:()=>isDemo(),setHost:h=>{host=Object.assign(host,h||{});},quick:QUICK,palette:()=>paletteColors(),styleHint:()=>{const st=S.styles.map(id=>pick(STYLES,id)[2]);if(S.customStyle.trim())st.push(S.customStyle.trim());return st.join('; ');},sizeFor,colorName,refsHTML,refsEvent,_buildPrompt:buildPrompt};
 })();

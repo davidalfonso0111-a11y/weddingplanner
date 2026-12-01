@@ -555,7 +555,7 @@ ${card('Voorstel',a.result?`${a.demo?'<p class="small muted">Voorbeeld zonder AI
 
 /* ---------- main render ---------- */
 /* Atelier: maquette-studio (Architect and admin). Loaded on demand from assets/maquette.js. */
-const MQ_VER='20261201c';
+const MQ_VER='20261201g';
 function loadMaquette(){
   if(window.BCMaquette&&window.BCAI)return Promise.resolve();
   if(loadMaquette.p)return loadMaquette.p;
