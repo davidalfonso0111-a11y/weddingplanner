@@ -34,12 +34,12 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
-  // Only the real owner (Tyna) may use the AI: it costs money per image.
+  // Only the Architect (owner) and the admin may use the AI: it costs money per image.
   const url = Deno.env.get("SUPABASE_URL")!;
   const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
   const asCaller = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
   const { data: isOwner, error: ownerErr } = await asCaller.rpc("is_real_owner");
-  if (ownerErr || isOwner !== true) return json({ error: "Alleen de Architect kan de AI Studio gebruiken" }, 403);
+  if (ownerErr || isOwner !== true) return json({ error: "Alleen de Architect of een admin kan de AI Studio gebruiken" }, 403);
 
   const key = Deno.env.get("OPENAI_API_KEY");
   if (!key) return json({ error: "OPENAI_API_KEY ontbreekt op de server", code: "no_key" }, 503);
