@@ -140,7 +140,7 @@ function taskRow(t,showWedding=true){const done=t.status==='completed';return `<
 function navFor(){
   const m=me();if(!m)return [];
   const r=m.role,N=[];
-  if(isFull(r)){N.push(['o_home','Overzicht','home'],['weddings','Weddings','heart'],['tasks','Taken','check'],['grp','Afdelingen'],['p_home','Planning','clip'],['p_couples','Koppels','heart'],['p_ai','AI draaiboek','sparkle'],['s_home','Styling','sparkle'],['d_home','Decoratie','flower'],['c_home','Service','dish'],['r_home',OFFICE_NAME,'truck'],['grp','Beheer'],['leads','Leads & klanten','user'],['finance','Financiën','euro'],['calendar','Kalender','cal'],['vendors','Leveranciers','truck'],['docs','Documenten','folder'],['team','Team & toegang','key'],['activity','Activiteit','clock'],['grp','Bekijk als'],...Object.keys(VIEW_SLUG).map(k=>['as_'+k,ROLE_INFO[k].label,'eye']));if(r==='owner')N.splice(N.findIndex(n=>n[0]==='tasks')+1,0,['maquette','Atelier','palette']);return N;}
+  if(isFull(r)){N.push(['o_home','Overzicht','home'],['weddings','Weddings','heart'],['tasks','Taken','check'],['grp','Afdelingen'],['p_home','Planning','clip'],['p_couples','Koppels','heart'],['p_ai','AI draaiboek','sparkle'],['s_home','Styling','sparkle'],['d_home','Decoratie','flower'],['c_home','Service','dish'],['r_home',OFFICE_NAME,'truck'],['grp','Beheer'],['leads','Leads & klanten','user'],['finance','Financiën','euro'],['calendar','Kalender','cal'],['vendors','Leveranciers','truck'],['docs','Documenten','folder'],['team','Team & toegang','key'],['activity','Activiteit','clock'],['grp','Bekijk als'],...Object.keys(VIEW_SLUG).map(k=>['as_'+k,ROLE_INFO[k].label,'eye']));N.splice(N.findIndex(n=>n[0]==='tasks')+1,0,['maquette','Atelier','palette']);return N;}
   if(r==='planner')N.push(['p_home','Vandaag','home'],['p_couples','Mijn koppels','heart'],['p_ai','AI draaiboek','sparkle']);
   if(r==='stylist')N.push(['s_home','Mijn planning','cal'],['s_props','Moodboards','palette']);
   if(r==='decoration')N.push(['d_home','Opbouw','flower'],['d_inv','Inventaris','box']);
@@ -154,7 +154,7 @@ function navFor(){
   if(has('vendors'))N.push(['vendors','Leveranciers','truck']);
   return N;
 }
-function allowed(page){const m=me();if(!m)return false;if(page==='maquette')return m.role==='owner';if(isFull(m.role))return true;if(page==='wedding')return has('weddings');return navFor().some(n=>n[0]===page);}
+function allowed(page){const m=me();if(!m)return false;if(page==='maquette')return isFull(m.role);if(isFull(m.role))return true;if(page==='wedding')return has('weddings');return navFor().some(n=>n[0]===page);}
 
 function viewBanner(m){return `<section class="bc-card" style="padding:14px 18px;gap:10px;border:1px solid var(--bc-line-strong)"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between"><span class="small">${ic('eye',16)} Je bekijkt het atelier als <b class="gold">${esc(ROLE_INFO[m.role].label)}</b> <span class="muted" data-no-translate>(ingelogd als ${esc(m.realName)})</span></span><button type="button" class="bc-btn ghost sm" onclick="BC.viewAs('')">${ic('left',16)}Terug naar mijn atelier</button></div>${chips(Object.keys(VIEW_SLUG).map(k=>[k,ROLE_INFO[k].label]),m.role,'BC.viewAs')}</section>`;}
 function shell(content){
@@ -554,7 +554,7 @@ ${card('Voorstel',a.result?`${a.demo?'<p class="small muted">Voorbeeld zonder AI
 };
 
 /* ---------- main render ---------- */
-/* Atelier: maquette-studio (owner only, not admin). Loaded on demand from assets/maquette.js. */
+/* Atelier: maquette-studio (Architect and admin). Loaded on demand from assets/maquette.js. */
 const MQ_VER='20261201g';
 function loadMaquette(){
   if(window.BCMaquette&&window.BCAI)return Promise.resolve();
@@ -568,7 +568,7 @@ function loadMaquette(){
 }
 P.maquette=function(){
   setTimeout(()=>{const h=document.getElementById('mqHost');if(!h||h.dataset.on)return;h.dataset.on='1';
-    loadMaquette().then(()=>window.BCMaquette.gallery(h,{cloud:CLOUD,toast,owner:()=>me()?.role==='owner'})).catch(()=>{h.innerHTML=empty('Het atelier kon niet geladen worden. Probeer opnieuw.');});},0);
+    loadMaquette().then(()=>window.BCMaquette.gallery(h,{cloud:CLOUD,toast,owner:()=>isFull(me()?.role)})).catch(()=>{h.innerHTML=empty('Het atelier kon niet geladen worden. Probeer opnieuw.');});},0);
   return top('Atelier <span class="gold" style="font-style:italic">· maquettes</span>')+`<div id="mqHost">${empty('Atelier laden…')}</div>`;
 };
 
