@@ -66,7 +66,7 @@ const DEFAULT = {
     {id:'u6',name:'Joris Wouters',role:'partners',pin:'6666',active:true}
   ],
   access: {
-    planner:{weddings:1,leads:1,calendar:1,vendors:1},
+    planner:{weddings:1,leads:0,calendar:1,vendors:1},
     stylist:{weddings:1,leads:0,calendar:1,vendors:0},
     decoration:{weddings:1,leads:0,calendar:1,vendors:1},
     service:{weddings:1,leads:0,calendar:1,vendors:1},
