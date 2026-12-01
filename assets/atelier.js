@@ -14,7 +14,7 @@ const ROLE_INFO={
   admin:{label:'Admin',dept:null,home:'o_home',blurb:'Alles in één oogopslag'},
   planner:{label:'Wedding coordinator',dept:'Planning',home:'p_home',blurb:'Koppels, draaiboek & planning'},
   stylist:{label:'Styliste',dept:'Styling',home:'s_home',blurb:'Afspraken & Showroom'},
-  decoration:{label:'Decoration',dept:'Decoratie',home:'d_home',blurb:'Opbouw, inventaris & AI Studio'},
+  decoration:{label:'Decoration',dept:'Decoratie',home:'d_home',blurb:'Opbouw, inventaris & Decor Studio'},
   service:{label:'Service manager',dept:'Service',home:'c_home',blurb:"Bediening, menu's & proeverijen"},
   partners:{label:OFFICE_NAME,dept:'Office',home:'r_home',blurb:'Leveranciers, documenten & administratie'}
 };
@@ -148,7 +148,7 @@ function navFor(){
     if(realMe()?.role==='admin')N.push(['grp','Bekijk als'],...Object.keys(VIEW_SLUG).map(k=>['as_'+k,ROLE_INFO[k].label,'eye']));return N;}
   if(r==='planner')N.push(['p_home','Vandaag','home'],['weddings','Weddings','rings'],['p_ai','AI draaiboek','sparkle']);
   if(r==='stylist')N.push(['s_home','Mijn planning','cal'],['weddings','Weddings','rings'],['s_props','Showroom','palette']);
-  if(r==='decoration')N.push(['d_home','Opbouw','flower'],['weddings','Weddings','rings'],['d_inv','Inventaris','box'],['studio','AI Studio','sparkle']);
+  if(r==='decoration')N.push(['d_home','Opbouw','flower'],['weddings','Weddings','rings'],['d_inv','Inventaris','box'],['studio','Decor Studio','sparkle']);
   if(r==='service')N.push(['c_home',"Service & menu's",'dish'],['weddings','Weddings','rings'],['c_tast','Proeverijen','spoon']);
   if(r==='partners')N.push(['r_home','Vandaag','home'],['weddings','Weddings','rings'],['docs','Documenten','folder'],['vendors','Leveranciers','truck']);
   N.push(['tasks','Taken','check']);
@@ -302,10 +302,12 @@ ${chips([['Alle','Alle'],...APPT_TYPES.map(t=>[t,t])],st.apptType,'BC.apptType')
 ${card('Komende afspraken',`<div class="bc-list">${next.slice(0,8).map(apptRow).join('')||empty('Geen komende afspraken.')}</div>`)}
 ${card('Mijn taken',`<div class="bc-list">${openTasks('Styling').map(t=>taskRow(t)).join('')||empty('Geen open taken.')}</div>`,`<button type="button" class="bc-btn ghost sm" onclick="BC.taskModal('Styling')">${ic('plus',16)}Taak</button>`)}</div>`;
 };
-P.s_props=function(){const w=wed(st.wid)||nextWedding();if(!['mood','studio'].includes(st.show))st.show='mood';
-  return top('<span class="gold" style="font-style:italic">Showroom</span>')+`<p class="small muted">Moodboards, voorstellen aan het koppel en je AI-ontwerpen op één plek.</p>${seg([['mood','Moodboards & voorstellen'],['studio','✨ AI Studio & ontwerpen']],st.show,'BC.showTab')}`+
-  (st.show==='studio'?studioHost('Jouw ontwerpen in de Showroom. Alleen jij, de Architect en de admin zien ze.'):`${weddingChips()}${w?stylingSection(w):''}`);};
-P.studio=function(){return top('AI <span class="gold" style="font-style:italic">Studio</span>')+`<p class="small muted">Laat de AI een zaal aankleden en werk het ontwerp daarna verder af.</p>`+studioHost('Jouw decoratie-ontwerpen. Alleen jij, de Architect en de admin zien ze.');};
+P.s_props=function(){const w=wed(st.wid)||nextWedding();if(!['look','mood','mine'].includes(st.show))st.show='look';
+  const body=st.show==='look'?studiosHost('showroom'):st.show==='mine'?studioHost('Alleen jij, de Architect en de admin zien ze.',{noAI:true,intro:'Je bewaarde Showroom-foto’s en ontwerpboeken. Open er een om verder te werken met penseel, gum, kleuren en tekst.',newLabel:'Nieuw ontwerpboek'}):`${weddingChips()}${w?stylingSection(w):''}`;
+  return top('<span class="gold" style="font-style:italic">Showroom</span>')+`<p class="small muted">Ontwerp outfits voor de bruid en de bruidegom, maak er een echte foto van en stel ze voor aan het koppel.</p>${seg([['look','Outfits ontwerpen'],['mood','Moodboards & voorstellen'],['mine','Mijn ontwerpen']],st.show,'BC.showTab')}`+body;};
+P.studio=function(){if(!['decor','mine'].includes(st.show))st.show='decor';
+  const body=st.show==='decor'?studiosHost('decor'):studioHost('Alleen jij, de Architect en de admin zien ze.',{noAI:true,intro:'Je bewaarde decorfoto’s en ontwerpboeken. Open er een om verder te werken met penseel, gum, kleuren en tekst.',newLabel:'Nieuw ontwerpboek'});
+  return top('Decor <span class="gold" style="font-style:italic">Studio</span>')+`<p class="small muted">Kleed een dinertafel of ceremonie aan, kijk wat je uit de inventaris nodig hebt, en laat de AI er een echte foto van maken.</p>${seg([['decor','Decor ontwerpen'],['mine','Mijn ontwerpen']],st.show,'BC.showTab')}`+body;};
 P.d_home=function(){
   const w=wed(st.wid)||nextWedding();
   const list=upcoming().map(x=>{const d=decorOf(x.id),p=pct(d.items.filter(i=>i.done).length,d.items.length);return `<div class="bc-row"><div class="bc-date"><b>${short(x.date).d}</b><span>${esc(short(x.date).m)}</span></div><div class="grow"><span class="t">${esc(x.couple)}</span><span class="s">Opbouw ${esc(d.setup)} · afbouw ${esc(d.teardown)}</span>${bar(p)}</div><span class="small" style="color:var(--bc-gold-hi)">${p}%</span></div>`;}).join('');
@@ -608,7 +610,7 @@ ${card('Wat is geregeld?',`<div style="display:flex;gap:16px;align-items:center"
 
 /* ---------- main render ---------- */
 /* Atelier: maquette-studio (Architect and admin). Loaded on demand from assets/maquette.js. */
-const MQ_VER='20261201k';
+const MQ_VER='20261201m';
 function loadMaquette(){
   if(window.BCMaquette&&window.BCAI)return Promise.resolve();
   if(loadMaquette.p)return loadMaquette.p;
@@ -619,10 +621,28 @@ function loadMaquette(){
   loadMaquette.p=Promise.all([js('maquette'),js('aistudio').catch(e=>console.warn(e))]).catch(e=>{loadMaquette.p=null;throw e;});
   return loadMaquette.p;
 }
-function studioHost(note){
+function studioHost(note,opt){
   setTimeout(()=>{const h=document.getElementById('mqHost');if(!h||h.dataset.on)return;h.dataset.on='1';
-    loadMaquette().then(()=>window.BCMaquette.gallery(h,{cloud:CLOUD,toast,owner:()=>canStudio(me()?.role),note})).catch(()=>{h.innerHTML=empty('Het atelier kon niet geladen worden. Probeer opnieuw.');});},0);
+    loadMaquette().then(()=>window.BCMaquette.gallery(h,Object.assign({cloud:CLOUD,toast,owner:()=>canStudio(me()?.role),note,noAI:false,intro:'',newLabel:''},opt||{}))).catch(()=>{h.innerHTML=empty('Het atelier kon niet geladen worden. Probeer opnieuw.');});},0);
   return `<div id="mqHost">${empty('Laden…')}</div>`;
+}
+/* Showroom (styliste) and Decor Studio (Decoration): assets/studios.js, loaded on demand. */
+function loadStudios(){
+  if(window.BCStudios)return Promise.resolve();
+  if(loadStudios.p)return loadStudios.p;
+  const l=document.createElement('link');l.rel='stylesheet';l.href='./assets/studios.css?v='+MQ_VER;document.head.appendChild(l);
+  loadStudios.p=new Promise((res,rej)=>{const s=document.createElement('script');s.src='./assets/studios.js?v='+MQ_VER;s.onload=()=>res();s.onerror=()=>{loadStudios.p=null;rej(new Error('load studios'));};document.head.appendChild(s);});
+  return loadStudios.p;
+}
+function studiosHost(kind){
+  setTimeout(()=>{const h=document.getElementById('sxHost');if(!h||h.dataset.on)return;h.dataset.on='1';
+    const mq={cloud:CLOUD,toast,owner:()=>canStudio(me()?.role)};
+    loadStudios().then(()=>window.BCStudios[kind](h,{cloud:CLOUD,toast,wid:st.wid,
+      weddings:()=>upcoming(),board:id=>wed(id)?boardOf(id):null,decor:id=>wed(id)?decorOf(id):null,inventory:()=>DB.inventory,
+      palette:id=>wed(id)?boardOf(id).colors||[]:[],commit:(msg,id)=>commit(msg,id),
+      saveImage:p=>loadMaquette().then(()=>{st.show='mine';render();return window.BCMaquette.saveImage(Object.assign({palette:wed(p.wid)?boardOf(p.wid).colors:[]},p),mq);})}))
+    .catch(()=>{h.innerHTML=empty('De studio kon niet geladen worden. Vernieuw de pagina.');});},0);
+  return `<div id="sxHost" class="sx-host">${empty('Laden…')}</div>`;
 }
 P.maquette=function(){return top('Atelier <span class="gold" style="font-style:italic">· maquettes</span>')+studioHost('Alleen zichtbaar voor de Architect en de admin, plus de eigen ontwerpen van de styliste en Decoration.');};
 
@@ -827,7 +847,7 @@ window.BC={
   sheet(o){st.sheet=!!o;render();},
   openWedding(id){if(!wed(id))return;st.detail=id;st.tab='coordinatie';BC.go('wedding');},
   wTab(t){st.tab=t;render();},
-  showTab(t){st.show=t==='studio'?'studio':'mood';render();},
+  showTab(t){st.show=String(t);render();},
   /* wedding coordinator */
   saveDossier(e,id){const w=wed(id),m=me();if(!w||!isCoord(m.role))return;const f=formData(e);dossierOf(w);w.email=val(f,'email').slice(0,120);w.phone=val(f,'phone').slice(0,40);w.venue=val(f,'venue')||w.venue;const g=parseInt(val(f,'guests'),10);if(g>=0&&g<=2000)w.guests=g;const d=val(f,'date');if(isDate(d))w.date=d;commit('Dossier bijgewerkt',id);toast('Opgeslagen');},
   addNote(e,id){const w=wed(id),m=me();if(!w||!isCoord(m.role))return;const f=formData(e),text=val(f,'text');if(!text)return;dossierOf(w).notes.push({id:uid('n'),date:todayIso(),text:text.slice(0,300),who:m.name});commit('Notitie toegevoegd',id);},

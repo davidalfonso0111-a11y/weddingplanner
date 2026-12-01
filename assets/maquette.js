@@ -926,11 +926,17 @@ async function createFromAI(p){
   if(nv==null)throw new Error('Opslaan van de foto’s lukte niet');
   galTab='list';await loadGallery();await openEditor(row.id);
 }
-function gallery(el,h){host=Object.assign(host,h||{});galleryEl=el;loadFonts();renderGallery();loadGallery();}
+function gallery(el,h){host=Object.assign({noAI:false,intro:''},host,h||{});if(host.noAI)galTab='list';galleryEl=el;loadFonts();renderGallery();loadGallery();}
+/* Save one image (e.g. an AI photo from the Showroom or Decor Studio) as a new design and open it in the editor. */
+async function saveImage(p,h){if(h)host=Object.assign(host,h);loadFonts();
+  const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('Foto kan niet gelezen worden'));i.src=p.image;});
+  const nw=im.naturalWidth||1,nh=im.naturalHeight||1,k=Math.min((W-80)/nw,(H-60)/nh),w=Math.round(nw*k),hh=Math.round(nh*k);
+  const el={type:'image',x:Math.round((W-w)/2),y:Math.round((H-hh)/2),w,h:hh,src:p.image,nat:{w:nw,h:nh},crop:{x:0,y:0,w:1,h:1},shape:'rect',radius:0,f:{},sw:0,stroke:'#ffffff'};
+  await createFromAI({title:p.title,couple:p.couple,date:p.date,palette:p.palette||[],pages:[{bg:p.bg||CREAM,els:[el]}]});}
 async function loadGallery(){try{galleryList=await store().list();galleryErr='';}catch(e){galleryErr=e.message||String(e);galleryList=galleryList||[];}renderGallery();}
 function renderGallery(){
   const g0=galleryEl;if(!g0||!document.body.contains(g0))return;
-  if(!g0.querySelector('.mq-gl'))g0.innerHTML=`<div class="mq-gal"><div class="bc-seg mq-gtabs" role="tablist"><button type="button" data-mq="tab" data-t="list">Mijn maquettes</button><button type="button" data-mq="tab" data-t="ai">✨ AI Studio</button></div><div class="mq-gl"></div><div class="mq-ai" hidden></div></div>`;
+  if(!g0.querySelector('.mq-gl'))g0.innerHTML=`<div class="mq-gal">${host.noAI?'':'<div class="bc-seg mq-gtabs" role="tablist"><button type="button" data-mq="tab" data-t="list">Mijn maquettes</button><button type="button" data-mq="tab" data-t="ai">✨ AI Studio</button></div>'}<div class="mq-gl"></div><div class="mq-ai" hidden></div></div>`;
   g0.querySelectorAll('[data-mq=tab]').forEach(b=>{b.classList.toggle('on',b.dataset.t===galTab);b.setAttribute('aria-selected',b.dataset.t===galTab);});
   const g=g0.querySelector('.mq-gl'),ai=g0.querySelector('.mq-ai');g.hidden=galTab!=='list';ai.hidden=galTab!=='ai';
   if(galTab==='ai'){if(!window.BCAI)ai.innerHTML='<section class="bc-card"><p class="muted">De AI Studio kon niet geladen worden. Vernieuw de pagina.</p></section>';else if(!ai.dataset.bound)window.BCAI.studio(ai,{cloud:host.cloud,toast:host.toast,create:createFromAI});}
@@ -946,9 +952,9 @@ function renderGallery(){
   const cards=list?list.map(m=>`<article class="mq-card"><button type="button" class="cv" data-mq="open" data-id="${esc(m.id)}" aria-label="Open ${esc(m.title)}">${m.cover?thumbHTML(normPage(m.cover),{couple:m.couple,date:m.wedding_date,place:m.place,nr:1,total:1},320):''}</button>
 <div class="meta"><h3>${esc(m.title)}</h3><span class="small muted">${esc(m.couple||'')}${m.wedding_date?' · '+esc(fdate(m.wedding_date)):''}${m.place?' · '+esc(m.place):''}</span><span class="small muted">Laatst bewerkt ${esc(new Date(m.updated_at).toLocaleString('nl-BE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</span></div>
 <div class="act"><button type="button" class="bc-btn sm" data-mq="open" data-id="${esc(m.id)}">Openen</button><button type="button" class="bc-btn ghost sm" data-mq="del" data-id="${esc(m.id)}">${confirmDel===m.id?'Zeker verwijderen?':'Verwijderen'}</button></div></article>`).join(''):'';
-  g.innerHTML=`<div class="mq-intro"><p class="muted">Jouw creatieve ruimte: ontwerp hier wedding maquettes voor je koppels, met foto’s, kleuren, tekst en afvinklijsten. In ✨ AI Studio laat je een zaal aankleden en werk je het resultaat hier verder af. ${esc(host.note||'Alleen zichtbaar voor de Architect.')}</p>${creating?'':'<div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="bc-btn ghost" data-mq="tab" data-t="ai">✨ AI Studio</button><button type="button" class="bc-btn" data-mq="new">+ Nieuwe maquette</button></div>'}</div>
+  g.innerHTML=`<div class="mq-intro"><p class="muted">${esc(host.intro||'Jouw creatieve ruimte: ontwerp hier wedding maquettes voor je koppels, met foto’s, kleuren, tekst en afvinklijsten. In ✨ AI Studio laat je een zaal aankleden en werk je het resultaat hier verder af.')} ${esc(host.note||'Alleen zichtbaar voor de Architect.')}</p>${creating?'':`<div style="display:flex;gap:10px;flex-wrap:wrap">${host.noAI?'':'<button type="button" class="bc-btn ghost" data-mq="tab" data-t="ai">✨ AI Studio</button>'}<button type="button" class="bc-btn" data-mq="new">+ ${esc(host.newLabel||'Nieuwe maquette')}</button></div>`}</div>
 ${galleryErr?`<p class="small" style="color:#f3b2a8">Laden lukt niet: ${esc(galleryErr)}${/maquettes|relation|schema/i.test(galleryErr)?' — is het SQL-bestand voor het atelier al uitgevoerd?':''}</p>`:''}
-${form}${list===null?'<p class="small muted">Maquettes laden…</p>':list.length?`<div class="mq-cards">${cards}</div>`:(creating?'':'<section class="bc-card"><p class="muted">Nog geen maquettes. Start met “Nieuwe maquette”; het volledige Wedding Book-sjabloon staat dan meteen klaar. Of laat de AI Studio een eerste ontwerp maken.</p></section>')}`;
+${form}${list===null?'<p class="small muted">Maquettes laden…</p>':list.length?`<div class="mq-cards">${cards}</div>`:(creating?'':'<section class="bc-card"><p class="muted">Nog geen maquettes. Start met “'+esc(host.newLabel||'Nieuwe maquette')+'”; het volledige Wedding Book-sjabloon staat dan meteen klaar.'+(host.noAI?'':' Of laat de AI Studio een eerste ontwerp maken.')+'</p></section>')}`;
   hydrate(g);
   if(!g0.dataset.bound){g0.dataset.bound='1';const g=g0;
     g.addEventListener('click',async ev=>{
@@ -972,5 +978,5 @@ ${form}${list===null?'<p class="small muted">Maquettes laden…</p>':list.length
 }
 function normPage(p){return {bg:p&&p.bg||CREAM,els:(p&&Array.isArray(p.els)?p.els:[]).filter(e=>e&&e.type)};}
 
-window.BCMaquette={gallery,open:openEditor,_templates:TEMPLATES};
+window.BCMaquette={gallery,open:openEditor,saveImage,_templates:TEMPLATES};
 })();
