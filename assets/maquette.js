@@ -501,7 +501,7 @@ ${el.kind!=='ellipse'?rng('Afgeronde hoeken','e.radius',el.radius||0,0,200,1):''
 ${has?rng('Inzoomen','x.zoom',fixed(zoomOf(el),2),1,5,.05,'×')+'<p class="muted small">Bijsnijden: sleep een zijkant. Schalen: sleep een hoek. Dubbelklik om de foto in het kader te verschuiven.</p>':''}
 <div class="lbl">Vorm</div><div class="seg wide">${[['rect','Recht'],['round','Afgerond'],['circle','Rond'],['arch','Boog']].map(([k,l])=>`<button type="button" data-set="shape:${k}" class="${(el.shape||'rect')===k?'on':''}">${l}</button>`).join('')}</div>${el.shape==='round'?rng('Hoeken','e.radius',el.radius||0,0,200,1):''}
 ${rng('Kader','e.sw',el.sw||0,0,30,.5)}${el.sw>0?swatchRow('e.stroke',el.stroke):''}
-${AI()?`<div class="lbl">✨ AI</div><div class="ai-box"><textarea class="ai-p" rows="2" maxlength="600" placeholder="${has?'bv. maak de bloemen roze, voeg kaarslicht toe':'Beschrijf het beeld: bv. ronde tafels met witte rozen en gouden kandelaars'}"></textarea><div class="qk">${quickHTML('data-aqp')}</div><div class="btns">${has?'<button type="button" class="mq-b sm gold" data-a="ai-whole">✨ Hele foto aanpassen</button><button type="button" class="mq-b sm" data-a="ai-area">Gebied kiezen</button>':''}<button type="button" class="mq-b sm${has?'':' gold'}" data-a="ai-new">${has?'Nieuw AI-beeld hier':'✨ AI-beeld maken'}</button></div>${AI().isDemo()?'<p class="muted small">Demo: de AI is nog niet gekoppeld, je ziet een voorbeeld.</p>':''}</div>`:''}
+${AI()?`<div class="lbl">✨ AI</div><div class="ai-box"><textarea class="ai-p" rows="2" maxlength="600" placeholder="${has?'bv. maak de bloemen roze, voeg kaarslicht toe':'Beschrijf het beeld: bv. ronde tafels met witte rozen en gouden kandelaars'}"></textarea>${AI().refsHTML()}<div class="qk">${quickHTML('data-aqp')}</div><div class="btns">${has?'<button type="button" class="mq-b sm gold" data-a="ai-whole">✨ Hele foto aanpassen</button><button type="button" class="mq-b sm" data-a="ai-area">Gebied kiezen</button>':''}<button type="button" class="mq-b sm${has?'':' gold'}" data-a="ai-new">${has?'Nieuw AI-beeld hier':'✨ AI-beeld maken'}</button></div>${AI().isDemo()?'<p class="muted small">Demo: de AI is nog niet gekoppeld, je ziet een voorbeeld.</p>':''}</div>`:''}
 ${has?`<div class="lbl">Filters</div>${rng('Helderheid','f.b',num(f.b,1),.2,2,.02)}${rng('Contrast','f.c',num(f.c,1),.2,2,.02)}${rng('Verzadiging','f.s',num(f.s,1),0,2.5,.02)}${rng('Warmte','f.se',num(f.se,0),0,1,.02)}${rng('Zwart-wit','f.g',num(f.g,0),0,1,.02)}${rng('Tint','f.hue',num(f.hue,0),-180,180,1,'°')}${rng('Vervaging','f.bl',num(f.bl,0),0,12,.2,'px')}<button type="button" class="mq-b sm" data-a="resetf">Filters resetten</button>`:''}`;
   }
   if(el.type==='paint')h+=`<p class="muted small">Teken met penseel, gum, schaduw of blenden op deze laag.</p><button type="button" class="mq-b sm" data-a="clearpaint">Laag leegmaken</button>`;
@@ -597,7 +597,7 @@ function stopEdit(){
 const AI=()=>window.BCAI||null;
 function aiTarget(){const e=selEl();return e&&e.type==='image'&&safeRef(e.src)&&!e.locked?e:null;}
 const quickHTML=attr=>{const q=AI()?AI().quick:[];return q.map(x=>`<button type="button" ${attr}="${esc(x)}">${esc(x)}</button>`).join('');};
-function aiPopHTML(){return `<div class="ai-pop"><b>Wat moet de AI hier veranderen?</b><textarea placeholder="bv. vervang deze stoelen door gouden chiavari-stoelen" maxlength="600"></textarea><div class="qk">${quickHTML('data-aq')}</div><div class="row"><button type="button" data-ai="cancel">Annuleren</button><button type="button" class="gold" data-ai="go">✨ Aanpassen</button></div></div>`;}
+function aiPopHTML(){return `<div class="ai-pop"><b>Wat moet de AI hier veranderen?</b><textarea placeholder="bv. vervang deze stoelen door gouden chiavari-stoelen" maxlength="600"></textarea>${AI()?AI().refsHTML():''}<div class="qk">${quickHTML('data-aq')}</div><div class="row"><button type="button" data-ai="cancel">Annuleren</button><button type="button" class="gold" data-ai="go">✨ Aanpassen</button></div></div>`;}
 function scaledCanvas(cv,max){const k=Math.min(1,max/Math.max(cv.width,cv.height)),c=mk(Math.max(1,Math.round(cv.width*k)),Math.max(1,Math.round(cv.height*k)));c.getContext('2d').drawImage(cv,0,0,c.width,c.height);return {c,k};}
 function aiContext(){const pal=(M.palette||[]).filter(isHex6),ai=AI();const parts=[];const st=ai&&ai.styleHint();if(st)parts.push('Style: '+st+'.');if(pal.length)parts.push('Colour palette: '+pal.map(c=>`${ai?ai.colorName(c):''} (${c})`).join(', ')+'.');return parts.join(' ');}
 async function aiBusy(label,fn){
@@ -616,10 +616,9 @@ async function aiRegionGo(instr){
     const q=[[r.x,r.y],[r.x+r.w,r.y],[r.x,r.y+r.h],[r.x+r.w,r.y+r.h]].map(([x,y])=>toCv(el,{x,y}));
     const x0=clamp(Math.min(...q.map(v=>v.x)),0,cv.width),x1=clamp(Math.max(...q.map(v=>v.x)),0,cv.width),y0=clamp(Math.min(...q.map(v=>v.y)),0,cv.height),y1=clamp(Math.max(...q.map(v=>v.y)),0,cv.height);
     if(x1-x0<4||y1-y0<4)throw new Error('Het gebied valt buiten de foto');
-    const {c:img,k}=scaledCanvas(cv,1536),mask=mk(img.width,img.height),mc=mask.getContext('2d');
-    mc.fillStyle='#000';mc.fillRect(0,0,mask.width,mask.height);mc.clearRect(x0*k,y0*k,(x1-x0)*k,(y1-y0)*k);
-    const prompt=`Edit only the transparent (masked) area of this image. In that area: ${instr}. ${aiContext()} Keep everything outside that area exactly the same. Match the perspective, lighting and photographic style. Photorealistic.`;
-    const res=await AI().generate({prompt,image:img.toDataURL('image/jpeg',.92),mask:mask.toDataURL('image/png'),size:AI().sizeFor(cv.width,cv.height),n:1,fidelity:'high',region:{x:x0/cv.width,y:y0/cv.height,w:(x1-x0)/cv.width,h:(y1-y0)/cv.height},palette:M.palette});
+    const {c:img}=scaledCanvas(cv,1536);
+    const prompt=`Edit only the marked area of this image. In that area: ${instr}. ${aiContext()} Keep everything outside that area exactly the same. Match the perspective, lighting and photographic style. Photorealistic.`;
+    const res=await AI().generate({prompt,image:img.toDataURL('image/jpeg',.92),size:AI().sizeFor(cv.width,cv.height),n:1,fidelity:'high',region:{x:x0/cv.width,y:y0/cv.height,w:(x1-x0)/cv.width,h:(y1-y0)/cv.height},palette:M.palette});
     const out=await loadImg(res.images[0]);
     if(!page().els.includes(el))return;
     pushUndo();
@@ -797,6 +796,7 @@ function bindEditor(){
   v.addEventListener('dragover',ev=>{ev.preventDefault();});
   v.addEventListener('drop',ev=>{ev.preventDefault();const f=[...(ev.dataTransfer?.files||[])].filter(x=>/^image\//.test(x.type));if(!f.length)return;const p=pt(ev),h=hit(p);let at=p;f.forEach((file,i)=>{addImage(file,{x:at.x+i*20,y:at.y+i*20},i===0&&h&&h.type==='image'?h:null);});});
   root.addEventListener('click',ev=>{
+    if(AI()&&AI().refsEvent(ev))return;
     const b=ev.target.closest('button');if(!b||!root.contains(b))return;
     if(b.dataset.tool){setTool(b.dataset.tool);return;}
     if(b.dataset.tab){tab=b.dataset.tab;renderProps();return;}
@@ -836,7 +836,7 @@ function bindEditor(){
     if(t2.dataset.hex){v=v.trim();if(v&&v[0]!=='#')v='#'+v;if(!isHex6(v))return;v=v.toLowerCase();rememberColor(v);}
     setProp(k,v,t2);};
   root.addEventListener('input',ev=>{if(ev.target.type==='checkbox')return;if(ev.target.tagName==='SELECT')return;onInput(ev);});
-  root.addEventListener('change',ev=>{const t2=ev.target;if(t2.type==='color')rememberColor(t2.value);if(t2.dataset.pal!=null){markDirty();renderProps();return;}if(t2.dataset.t2==='grad'){const el=selEl();pushUndo();el.fill2=t2.checked?(el.fill==='#ffffff'?GOLD:'#ffffff'):null;markDirty();refreshEl(el);renderProps();return;}if(t2.type==='checkbox'||t2.tagName==='SELECT')onInput(ev);else if(t2.type==='color'&&t2.dataset.k&&!t2.dataset.k.startsWith('o.'))renderProps();});
+  root.addEventListener('change',ev=>{if(AI()&&AI().refsEvent(ev))return;const t2=ev.target;if(t2.type==='color')rememberColor(t2.value);if(t2.dataset.pal!=null){markDirty();renderProps();return;}if(t2.dataset.t2==='grad'){const el=selEl();pushUndo();el.fill2=t2.checked?(el.fill==='#ffffff'?GOLD:'#ffffff'):null;markDirty();refreshEl(el);renderProps();return;}if(t2.type==='checkbox'||t2.tagName==='SELECT')onInput(ev);else if(t2.type==='color'&&t2.dataset.k&&!t2.dataset.k.startsWith('o.'))renderProps();});
   root.querySelector('.mq-title').addEventListener('input',ev=>{M.title=ev.target.value||'Maquette';markDirty();});
   root.querySelector('.mq-file').addEventListener('change',async ev=>{const files=[...ev.target.files];ev.target.value='';const into=filePickTarget;filePickTarget=null;for(let i=0;i<files.length;i++)await addImage(files[i],i?{x:W/2+i*20,y:H/2+i*20}:null,i===0?into:null);});
   root.querySelector('.mq-modal').addEventListener('click',ev=>{if(ev.target.classList.contains('mq-modal'))closeModal();});

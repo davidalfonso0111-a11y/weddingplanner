@@ -1,10 +1,12 @@
 // Belles Creators · ai-maquette
-// Image generation for the Atelier AI Studio (owner only).
-// POST { prompt, image?, mask?, size?, quality?, n?, fidelity? }  ->  { images: ["data:image/jpeg;base64,..."] }
-//  - with `image` (data URL): edits that photo (OpenAI images/edits); `mask` (PNG, same size,
-//    transparent where the AI may change things) limits the change to one area.
-//  - without `image`: creates a new image from the prompt (OpenAI images/generations).
-// Secrets: OPENAI_API_KEY (required), AI_IMAGE_MODEL (optional, default "gpt-image-1").
+// Image generation for the Atelier AI Studio (owner only), powered by Google Gemini.
+// POST { prompt, image?, refs?, region?, size?, forceRatio?, quality?, n? }  ->  { images: ["data:image/png;base64,..."] }
+//  - with `image` (data URL): edits that photo (add / remove / change things).
+//    Gemini has no mask input, so for an area edit the client sends `region` ({x,y,w,h} as 0..1
+//    fractions); the prompt then names that area, and the editor only pastes back that area anyway.
+//  - without `image`: creates a new image from the prompt.
+//  - `refs`: up to 3 extra photos (data URLs) the user uploaded as inspiration for the AI.
+// Secrets: GEMINI_API_KEY (required), GEMINI_IMAGE_MODEL (optional, default "gemini-2.5-flash-image").
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const cors = {
@@ -15,19 +17,54 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-const SIZES = ["1024x1024", "1536x1024", "1024x1536", "auto"];
-const QUALITY = ["low", "medium", "high", "auto"];
+// Sizes the frontend asks for  ->  Gemini aspect ratios. "auto" keeps the photo's own ratio.
+const RATIO: Record<string, string> = { "1536x1024": "3:2", "1024x1536": "2:3", "1024x1024": "1:1" };
 const MAX_IMAGE = 12 * 1024 * 1024; // decoded bytes
+const MAX_REFS = 3;
 
-function fromDataURL(d: unknown): Blob | null {
+function parseDataURL(d: unknown): { mime: string; data: string } | null {
   if (typeof d !== "string") return null;
   const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(d);
-  if (!m) return null;
-  const bin = atob(m[2]);
-  if (bin.length > MAX_IMAGE) return null;
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Blob([bytes], { type: m[1] });
+  if (!m || m[2].length * 0.75 > MAX_IMAGE) return null;
+  return { mime: m[1], data: m[2] };
+}
+
+const pct = (v: unknown) => Math.round(Math.max(0, Math.min(1, Number(v) || 0)) * 100);
+function regionText(r: unknown): string {
+  if (!r || typeof r !== "object") return "";
+  const { x, y, w, h } = r as Record<string, unknown>;
+  const l = pct(x), t = pct(y), rr = Math.min(100, l + pct(w)), b = Math.min(100, t + pct(h));
+  if (rr - l < 1 || b - t < 1) return "";
+  return `Only change the rectangular area that spans from ${l}% to ${rr}% of the image width (measured from the left) and from ${t}% to ${b}% of the image height (measured from the top). Leave every pixel outside that area unchanged and keep the same framing and image size.`;
+}
+
+type Part = { text?: string; inline_data?: { mime_type: string; data: string } };
+
+async function callGemini(key: string, model: string, parts: Part[], aspect: string | null, quality: string) {
+  const imageConfig: Record<string, string> = {};
+  if (aspect) imageConfig.aspectRatio = aspect;
+  // Only the Gemini 3 image models accept a resolution; 2.5 Flash always gives ~1K.
+  if (model.startsWith("gemini-3") && quality === "high") imageConfig.imageSize = "2K";
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: "POST",
+    headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts }],
+      generationConfig: { responseModalities: ["TEXT", "IMAGE"], ...(Object.keys(imageConfig).length ? { imageConfig } : {}) },
+    }),
+  });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = out?.error?.message ?? `AI-dienst gaf fout ${res.status}`;
+    throw Object.assign(new Error(String(msg).slice(0, 300)), { status: res.status });
+  }
+  const cand = out?.candidates?.[0];
+  for (const p of cand?.content?.parts ?? []) {
+    const d = p.inlineData ?? p.inline_data;
+    if (d?.data) return `data:${d.mimeType ?? d.mime_type ?? "image/png"};base64,${d.data}`;
+  }
+  const blocked = out?.promptFeedback?.blockReason || (cand?.finishReason && cand.finishReason !== "STOP" ? cand.finishReason : "");
+  throw Object.assign(new Error(blocked ? `De AI weigerde dit beeld (${blocked}). Probeer een andere omschrijving.` : "Geen beeld ontvangen van de AI"), { status: 502 });
 }
 
 Deno.serve(async (req) => {
@@ -41,53 +78,47 @@ Deno.serve(async (req) => {
   const { data: isOwner, error: ownerErr } = await asCaller.rpc("is_real_owner");
   if (ownerErr || isOwner !== true) return json({ error: "Alleen de Architect kan de AI Studio gebruiken" }, 403);
 
-  const key = Deno.env.get("OPENAI_API_KEY");
-  if (!key) return json({ error: "OPENAI_API_KEY ontbreekt op de server", code: "no_key" }, 503);
-  const model = Deno.env.get("AI_IMAGE_MODEL") || "gpt-image-1";
+  const key = Deno.env.get("GEMINI_API_KEY");
+  if (!key) return json({ error: "GEMINI_API_KEY ontbreekt op de server", code: "no_key" }, 503);
+  const model = Deno.env.get("GEMINI_IMAGE_MODEL") || "gemini-2.5-flash-image";
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "Ongeldige aanvraag" }, 400); }
-  const prompt = String(body.prompt ?? "").trim().slice(0, 4000);
+  let prompt = String(body.prompt ?? "").trim().slice(0, 4000);
   if (!prompt) return json({ error: "De AI-opdracht is leeg" }, 400);
-  const size = SIZES.includes(String(body.size)) ? String(body.size) : "auto";
-  const quality = QUALITY.includes(String(body.quality)) ? String(body.quality) : "medium";
+  const quality = String(body.quality ?? "medium");
   const n = Math.max(1, Math.min(4, Number(body.n) || 1));
 
-  const image = body.image ? fromDataURL(body.image) : null;
+  const image = body.image ? parseDataURL(body.image) : null;
   if (body.image && !image) return json({ error: "De foto is ongeldig of te groot" }, 400);
-  const mask = body.mask ? fromDataURL(body.mask) : null;
-  if (body.mask && (!mask || mask.type !== "image/png")) return json({ error: "Het masker is ongeldig" }, 400);
 
-  let res: Response;
+  // Gemini edits keep the photo's own shape; only force a ratio for new images or an explicit choice.
+  const aspect = !image || body.forceRatio === true ? RATIO[String(body.size)] ?? null : null;
   if (image) {
-    const fd = new FormData();
-    fd.append("model", model);
-    fd.append("prompt", prompt);
-    fd.append("n", String(n));
-    fd.append("size", size);
-    fd.append("quality", quality);
-    fd.append("output_format", "jpeg");
-    fd.append("output_compression", "90");
-    if (body.fidelity === "high" && model.startsWith("gpt-image-1")) fd.append("input_fidelity", "high");
-    fd.append("image", image, "image." + image.type.split("/")[1]);
-    if (mask) fd.append("mask", mask, "mask.png");
-    res = await fetch("https://api.openai.com/v1/images/edits", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: fd });
-  } else {
-    res = await fetch("https://api.openai.com/v1/images/generations", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model, prompt, n, size, quality, output_format: "jpeg", output_compression: 90 }),
-    });
+    const area = regionText(body.region);
+    if (area) prompt += " " + area;
   }
 
-  const out = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const msg = out?.error?.message ?? `AI-dienst gaf fout ${res.status}`;
-    return json({ error: String(msg).slice(0, 300) }, res.status === 400 ? 400 : 502);
+  const refsIn = Array.isArray(body.refs) ? body.refs.slice(0, MAX_REFS) : [];
+  const refs = refsIn.map(parseDataURL);
+  if (refs.some((r) => !r)) return json({ error: "Een voorbeeldfoto is ongeldig of te groot" }, 400);
+
+  const parts: Part[] = [{ text: prompt }];
+  if (image) {
+    if (refs.length) parts.push({ text: "This is the photo to edit:" });
+    parts.push({ inline_data: { mime_type: image.mime, data: image.data } });
   }
-  const images = (out.data ?? [])
-    .map((d: { b64_json?: string }) => (d.b64_json ? `data:image/jpeg;base64,${d.b64_json}` : null))
-    .filter(Boolean);
-  if (!images.length) return json({ error: "Geen beeld ontvangen van de AI" }, 502);
+  refs.forEach((r, i) => {
+    parts.push({ text: `Reference photo ${i + 1} from the client: use it as inspiration (style, objects, flowers, colours) for the ${image ? "edit" : "new image"}, do not copy it as a whole.` });
+    parts.push({ inline_data: { mime_type: r!.mime, data: r!.data } });
+  });
+
+  // Gemini returns one image per call, so variants are separate calls in parallel.
+  const results = await Promise.allSettled(Array.from({ length: n }, () => callGemini(key, model, parts, aspect, quality)));
+  const images = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  if (!images.length) {
+    const err = (results[0] as PromiseRejectedResult).reason as Error & { status?: number };
+    return json({ error: err.message }, err.status === 400 ? 400 : 502);
+  }
   return json({ images });
 });
