@@ -21,7 +21,7 @@ function strength(pw){let n=0;if(pw.length>=10)n++;if(pw.length>=14)n++;if(/[a-z
 function view(){
   if(s.phase==='boot')return `${logo}<p class="muted">Je uitnodiging wordt gecontroleerd…</p>`;
   if(s.phase==='invalid')return `${logo}<section class="reg-card"><span class="script">Oh là là</span><h1>Deze link werkt niet meer</h1>
-<p class="muted">${esc(s.err||'De uitnodiging is verlopen of werd al gebruikt.')} Vraag Belle om je opnieuw uit te nodigen: je krijgt dan meteen een nieuwe mail.</p>
+<p class="muted">${esc(s.err||'De uitnodiging is verlopen of werd al gebruikt.')} Vraag Tyna om je opnieuw uit te nodigen: je krijgt dan meteen een nieuwe mail.</p>
 <a class="bc-btn ghost" href="./atelier.html">Ik heb al een account: inloggen</a></section>`;
   if(s.phase==='notsetup')return `${logo}<section class="reg-card"><h1>Nog even geduld</h1><p class="muted">De registratie is nog niet beschikbaar. Probeer het later opnieuw.</p></section>`;
   const p=CLOUD.profile;

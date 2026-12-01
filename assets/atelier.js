@@ -18,7 +18,7 @@ const ROLE_INFO={
   service:{label:'Service manager',dept:'Service',home:'c_home',blurb:"Bediening, menu's & proeverijen"},
   partners:{label:OFFICE_NAME,dept:'Office',home:'r_home',blurb:'Leveranciers, contracten & administratie'}
 };
-/* Owner and admin both have full access; only the owner is greeted as Belle. */
+/* Owner and admin both have full access; only the owner is greeted as Tyna. */
 const isFull=r=>r==='owner'||r==='admin';
 /* The former Catering department is now the Service manager (accounts that still carry 'catering' are treated as 'service'). */
 const normRole=r=>r==='catering'?'service':r;
@@ -88,7 +88,7 @@ function nextWedding(){const t=todayIso();return upcoming().find(w=>w.date>=t)||
 function short(d){if(!d)return {d:'—',m:''};const x=new Date(d+'T12:00:00');return {d:pad(x.getDate()),m:x.toLocaleDateString('nl-BE',{month:'short'}).replace('.','')};}
 function longDate(d){const x=new Date(d+'T12:00:00');return x.toLocaleDateString('nl-BE',{weekday:'long',day:'numeric',month:'long',year:'numeric'});}
 function greet(){const h=new Date().getHours();return h<12?'Goedemorgen,':h<18?'Goedemiddag,':'Goedenavond,';}
-function firstName(){const m=me();return m?(m.role==='owner'?'Belle':m.name.split(' ')[0]):'';}
+function firstName(){const m=me();return m?(m.role==='owner'?'Tyna':m.name.split(' ')[0]):'';}
 function initials(n){return String(n||'?').split(/\s+/).map(x=>x[0]||'').join('').slice(0,2).toUpperCase();}
 function log(what,w){const m=me();DB.log.unshift({t:new Date().toISOString(),who:m?(m.realName||m.name):'—',what,w:w?wName(w):'—'});if(DB.log.length>300)DB.log.length=300;}
 function commit(what,w){if(what)log(what,w);save();render();}
@@ -803,7 +803,7 @@ window.BC={
   /* login */
   pickAccount(id){st.login=id&&DB.accounts.some(a=>a.id===id)?id:null;st.pin='';st.pinErr=false;render();},
   key(k){if(k==='del'){st.pin=st.pin.slice(0,-1);st.pinErr=false;render();return;}if(st.pin.length>=4)return;st.pin+=k;st.pinErr=false;
-    if(st.pin.length===4){const a=DB.accounts.find(x=>x.id===st.login);if(a&&a.active&&a.pin===st.pin){try{localStorage.setItem(SESSION_KEY,a.id);}catch(e){}st.login=null;st.pin='';st.page=ROLE_INFO[a.role].home;st.day=todayIso();log('Aangemeld');save();playIntro(a.role==='owner'?'Belle':a.name.split(' ')[0]);}else{st.pin='';st.pinErr=true;}}
+    if(st.pin.length===4){const a=DB.accounts.find(x=>x.id===st.login);if(a&&a.active&&a.pin===st.pin){try{localStorage.setItem(SESSION_KEY,a.id);}catch(e){}st.login=null;st.pin='';st.page=ROLE_INFO[a.role].home;st.day=todayIso();log('Aangemeld');save();playIntro(a.role==='owner'?'Tyna':a.name.split(' ')[0]);}else{st.pin='';st.pinErr=true;}}
     render();},
   logout(){if(CLOUD){cloudLock();return;}try{localStorage.removeItem(SESSION_KEY);}catch(e){}st.page=null;st.sheet=false;st.login=null;render();window.scrollTo(0,0);},
   /* tasks */
