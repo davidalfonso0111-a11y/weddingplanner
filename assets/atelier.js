@@ -64,7 +64,7 @@ const I={
 const ic=(n,s=18)=>`<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${I[n]||''}</svg>`;
 
 const cs={phase:'boot',err:'',busy:false,pin:'',pin1:'',msg:''};
-const st={page:null,detail:null,tab:'overzicht',wid:null,day:null,weekOffset:0,filter:'open',dept:'Alle',apptType:'Alle',sheet:false,login:null,pin:'',pinErr:false};
+const st={viewAs:null,page:null,detail:null,tab:'overzicht',wid:null,day:null,weekOffset:0,filter:'open',dept:'Alle',apptType:'Alle',sheet:false,login:null,pin:'',pinErr:false};
 
 /* ---------- helpers ---------- */
 const pad=n=>String(n).padStart(2,'0');
@@ -72,7 +72,13 @@ const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const todayIso=()=>iso(new Date());
 const safeId=v=>String(v??'').replace(/[^A-Za-z0-9_-]/g,'');
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-function me(){if(CLOUD){const p=CLOUD.profile;if(!p||cs.phase!=='ready'||!CLOUD.isUnlocked()||!ROLE_INFO[normRole(p.role)])return null;return DB.accounts.find(a=>a.id===p.id)||{id:p.id,name:p.name,role:normRole(p.role),active:true,email:p.email};}let id=null;try{id=localStorage.getItem(SESSION_KEY);}catch(e){}const a=DB.accounts.find(a=>a.id===id&&a.active);return a?{...a,role:normRole(a.role)}:null;}
+function realMe(){if(CLOUD){const p=CLOUD.profile;if(!p||cs.phase!=='ready'||!CLOUD.isUnlocked()||!ROLE_INFO[normRole(p.role)])return null;return DB.accounts.find(a=>a.id===p.id)||{id:p.id,name:p.name,role:normRole(p.role),active:true,email:p.email};}let id=null;try{id=localStorage.getItem(SESSION_KEY);}catch(e){}const a=DB.accounts.find(a=>a.id===id&&a.active);return a?{...a,role:normRole(a.role)}:null;}
+/* "Bekijk als": owner/admin can see the atelier exactly as a staff role sees it (?als=coordinator|styliste|decoratie|service|vendor). */
+const VIEW_ALIAS={coordinator:'planner',planner:'planner',styliste:'stylist',stylist:'stylist',decoratie:'decoration',decoration:'decoration',service:'service',vendor:'partners',partners:'partners'};
+const VIEW_SLUG={planner:'coordinator',stylist:'styliste',decoration:'decoratie',service:'service',partners:'vendor'};
+try{st.viewAs=VIEW_ALIAS[new URLSearchParams(location.search).get('als')||'']||null;}catch(e){}
+function me(){const r=realMe();if(!r||!st.viewAs||!isFull(r.role)||!ROLE_INFO[st.viewAs]||isFull(st.viewAs))return r;
+  const staff=DB.accounts.find(a=>normRole(a.role)===st.viewAs&&a.active);return {...r,role:st.viewAs,name:staff?staff.name:r.name,realName:r.name,viewing:true};}
 function isOwner(){const m=me();return !!m&&isFull(m.role);}
 function has(area){const m=me();if(!m)return false;if(isFull(m.role))return true;return !!(DB.access[m.role]||{})[area];}
 function wed(id){return DB.weddings.find(w=>w.id===id);}
@@ -84,7 +90,7 @@ function longDate(d){const x=new Date(d+'T12:00:00');return x.toLocaleDateString
 function greet(){const h=new Date().getHours();return h<12?'Goedemorgen,':h<18?'Goedemiddag,':'Goedenavond,';}
 function firstName(){const m=me();return m?(m.role==='owner'?'Belle':m.name.split(' ')[0]):'';}
 function initials(n){return String(n||'?').split(/\s+/).map(x=>x[0]||'').join('').slice(0,2).toUpperCase();}
-function log(what,w){const m=me();DB.log.unshift({t:new Date().toISOString(),who:m?m.name:'—',what,w:w?wName(w):'—'});if(DB.log.length>300)DB.log.length=300;}
+function log(what,w){const m=me();DB.log.unshift({t:new Date().toISOString(),who:m?(m.realName||m.name):'—',what,w:w?wName(w):'—'});if(DB.log.length>300)DB.log.length=300;}
 function commit(what,w){if(what)log(what,w);save();render();}
 function pct(a,b){return b?Math.round(a/b*100):0;}
 function tasks(dept){prepare();return DB.tasks.filter(t=>!dept||dept==='Alle'||t.dept===dept);}
@@ -134,7 +140,7 @@ function taskRow(t,showWedding=true){const done=t.status==='completed';return `<
 function navFor(){
   const m=me();if(!m)return [];
   const r=m.role,N=[];
-  if(isFull(r)){N.push(['o_home','Overzicht','home'],['weddings','Weddings','heart'],['tasks','Taken','check'],['grp','Afdelingen'],['p_home','Planning','clip'],['p_couples','Koppels','heart'],['p_ai','AI draaiboek','sparkle'],['s_home','Styling','sparkle'],['d_home','Decoratie','flower'],['c_home','Service','dish'],['r_home',OFFICE_NAME,'truck'],['grp','Beheer'],['leads','Leads & klanten','user'],['finance','Financiën','euro'],['calendar','Kalender','cal'],['vendors','Leveranciers','truck'],['docs','Documenten','folder'],['team','Team & toegang','key'],['activity','Activiteit','clock']);if(r==='owner')N.splice(N.findIndex(n=>n[0]==='tasks')+1,0,['maquette','Atelier','palette']);return N;}
+  if(isFull(r)){N.push(['o_home','Overzicht','home'],['weddings','Weddings','heart'],['tasks','Taken','check'],['grp','Afdelingen'],['p_home','Planning','clip'],['p_couples','Koppels','heart'],['p_ai','AI draaiboek','sparkle'],['s_home','Styling','sparkle'],['d_home','Decoratie','flower'],['c_home','Service','dish'],['r_home',OFFICE_NAME,'truck'],['grp','Beheer'],['leads','Leads & klanten','user'],['finance','Financiën','euro'],['calendar','Kalender','cal'],['vendors','Leveranciers','truck'],['docs','Documenten','folder'],['team','Team & toegang','key'],['activity','Activiteit','clock'],['grp','Bekijk als'],...Object.keys(VIEW_SLUG).map(k=>['as_'+k,ROLE_INFO[k].label,'eye']));if(r==='owner')N.splice(N.findIndex(n=>n[0]==='tasks')+1,0,['maquette','Atelier','palette']);return N;}
   if(r==='planner')N.push(['p_home','Vandaag','home'],['p_couples','Mijn koppels','heart'],['p_ai','AI draaiboek','sparkle']);
   if(r==='stylist')N.push(['s_home','Mijn planning','cal'],['s_props','Moodboards','palette']);
   if(r==='decoration')N.push(['d_home','Opbouw','flower'],['d_inv','Inventaris','box']);
@@ -150,6 +156,7 @@ function navFor(){
 }
 function allowed(page){const m=me();if(!m)return false;if(page==='maquette')return m.role==='owner';if(isFull(m.role))return true;if(page==='wedding')return has('weddings');return navFor().some(n=>n[0]===page);}
 
+function viewBanner(m){return `<section class="bc-card" style="padding:14px 18px;gap:10px;border:1px solid var(--bc-line-strong)"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between"><span class="small">${ic('eye',16)} Je bekijkt het atelier als <b class="gold">${esc(ROLE_INFO[m.role].label)}</b> <span class="muted" data-no-translate>(ingelogd als ${esc(m.realName)})</span></span><button type="button" class="bc-btn ghost sm" onclick="BC.viewAs('')">${ic('left',16)}Terug naar mijn atelier</button></div>${chips(Object.keys(VIEW_SLUG).map(k=>[k,ROLE_INFO[k].label]),m.role,'BC.viewAs')}</section>`;}
 function shell(content){
   const m=me(),nav=navFor(),items=nav.filter(n=>n[0]!=='grp');
   const navHtml=nav.map(n=>n[0]==='grp'?`<div class="grp">${esc(n[1]).toUpperCase()}</div>`:`<button type="button" class="${st.page===n[0]||(st.page==='wedding'&&n[0]==='weddings')?'on':''}" onclick="BC.go('${n[0]}')">${ic(n[2])}<span>${esc(n[1])}</span></button>`).join('');
@@ -159,7 +166,7 @@ function shell(content){
   return `<div class="bc"><div class="bc-shell">
 <aside class="bc-side"><div class="bc-brand"><img src="./assets/img/monogram.png" alt="BC · Created once. Remembered forever."></div><nav class="bc-nav" aria-label="Hoofdmenu">${navHtml}</nav>
 <div class="bc-me"><div class="bc-avatar" data-no-translate>${esc(initials(m.name))}</div><div class="grow" style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-weight:500;font-size:14px" data-no-translate>${esc(m.name)}</span><span class="small muted">${esc(ROLE_INFO[m.role].label)}</span></div><button type="button" class="bc-icon sm" onclick="BC.logout()" aria-label="Afmelden" title="Afmelden">${ic('out',16)}</button></div></aside>
-<main class="bc-main"><div class="bc-mtop"><img src="./assets/img/monogram-mark.png" alt="Belles Creators"><div style="display:flex;align-items:center;gap:10px"><span class="small muted">${esc(ROLE_INFO[m.role].label)}</span><button type="button" class="bc-avatar" style="border:0" onclick="BC.sheet(true)" aria-label="Menu en account">${esc(initials(m.name))}</button></div></div>${content}</main>
+<main class="bc-main"><div class="bc-mtop"><img src="./assets/img/monogram-mark.png" alt="Belles Creators"><div style="display:flex;align-items:center;gap:10px"><span class="small muted">${esc(ROLE_INFO[m.role].label)}</span><button type="button" class="bc-avatar" style="border:0" onclick="BC.sheet(true)" aria-label="Menu en account">${esc(initials(m.name))}</button></div></div>${m.viewing?viewBanner(m):''}${content}</main>
 </div>${tabbar}${sheet}</div>`;
 }
 
@@ -761,7 +768,8 @@ window.BC={
   addDeadline(e){const f=formData(e),m=me(),title=val(f,'title'),w=val(f,'wedding'),dept=val(f,'dept'),prio=val(f,'priority'),dl=val(f,'deadline');const okDept=isCoord(m.role)?DEPTS.includes(dept):dept===ROLE_INFO[m.role].dept;
     if(!title||!wed(w)||!okDept||!PRIO[prio]||!isDate(dl)){toast('Controleer de invoer');return;}
     DB.tasks.push({id:uid('t'),wedding:w,title,dept,assignee:assigneeFor(dept,w),priority:prio,status:'todo',deadline:dl,client:false});st.calDay=dl;st.calMonth=dl.slice(0,7);commit('Deadline: '+title,w);toast('In de kalender gezet');},
-  go(p){st.page=p;st.sheet=false;if(p!=='wedding')st.detail=null;render();window.scrollTo(0,0);},
+  viewAs(r){const real=realMe();if(!real||!isFull(real.role))return;st.viewAs=VIEW_SLUG[r]?r:null;st.page=null;st.detail=null;st.sheet=false;try{const u=new URL(location.href);if(st.viewAs)u.searchParams.set('als',VIEW_SLUG[st.viewAs]);else u.searchParams.delete('als');history.replaceState(null,'',u);}catch(e){}render();window.scrollTo(0,0);},
+  go(p){if(String(p).startsWith('as_')){BC.viewAs(p.slice(3));return;}st.page=p;st.sheet=false;if(p!=='wedding')st.detail=null;render();window.scrollTo(0,0);},
   sheet(o){st.sheet=!!o;render();},
   openWedding(id){if(!wed(id))return;st.detail=id;st.tab='overzicht';BC.go('wedding');},
   wTab(t){st.tab=t;render();},
